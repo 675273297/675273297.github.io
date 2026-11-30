@@ -55,7 +55,7 @@
         <a href="#pin">二、口令</a>
         <a href="#daily">三、接一单的完整流程</a>
         <a href="#menu">四、改菜单</a>
-        <a href="#member">五、开通会员</a>
+        <a href="#member">五、会员</a>
         <a href="#config">六、配置项</a>
         <a href="#data">七、数据存在哪</a>
         <a href="#files">八、文件结构</a>
@@ -100,6 +100,12 @@
                 <td>顾客 + 你</td>
               </tr>
               <tr>
+                <td><a href="members.html">会员管理</a></td>
+                <td><code>members.html</code></td>
+                <td>会员名单：新增、开通、续费、停用、导出备份</td>
+                <td>你</td>
+              </tr>
+              <tr>
                 <td><a href="menu-admin.html">菜单管理</a></td>
                 <td><code>menu-admin.html</code></td>
                 <td>改菜、改价、上下架、改库存、分类</td>
@@ -108,7 +114,7 @@
               <tr>
                 <td><a href="member.html">会员</a></td>
                 <td><code>member.html</code></td>
-                <td>手机号登录、开通年费会员</td>
+                <td>手机号登录、办会员卡、看自己的到期日</td>
                 <td>顾客</td>
               </tr>
               <tr>
@@ -127,8 +133,9 @@
           </table>
 
           <div class="doc-note">
-            <strong>两个后台入口</strong>：<code>orders.html</code> 里的「店家」标签是接单台，
-            <code>menu-admin.html</code> 是菜单后台。两个都要口令，进一次就记住，换页面不用重输。
+            <strong>三个后台入口</strong>：<code>orders.html</code> 里的「店家」标签是接单台，
+            <code>members.html</code> 是会员名单，<code>menu-admin.html</code> 是菜单后台。
+            三个都要口令，进一次就记住，换页面不用重输。
           </div>
         </section>
 
@@ -163,9 +170,11 @@
             <li>打开 <a href="order.html">点单</a>，点 <code>+</code> 加东西</li>
             <li>点底部「去结算」</li>
             <li>选「到店自取」或「堂食」，堂食要填桌号，可写备注</li>
-            <li>点「提交订单」，拿到订单号和取餐码</li>
-            <li>页面显示微信/支付宝二维码，<strong>扫码后手动输入金额</strong>转账</li>
-            <li>回来把付款单号（账单里的「交易单号」）填进去，点「我已经付好了」</li>
+            <li>点「提交订单」，<strong>付款面板会自己弹出来</strong>（不用再找二维码了）</li>
+            <li>选微信或支付宝。手机上是「长按二维码 → 识别图中二维码」，
+                点下面那个按钮还能直接跳进微信/支付宝付款页</li>
+            <li><strong>金额要手动输</strong>（个人收款码塞不进金额），可以点「复制金额」</li>
+            <li>付完在同一个面板里填付款单号（账单里的「交易单号」），点「提交」</li>
             <li>订单变成「待确认」，等你核对</li>
           </ol>
 
@@ -229,26 +238,62 @@
 
         <!-- ================= 5 ================= -->
         <section class="doc-sec" id="member">
-          <h2>五、开通会员</h2>
+          <h2>五、会员</h2>
 
           <p>会员是<strong>年费 100 元 / 365 天</strong>，不是储值，不能抵扣消费。</p>
 
-          <h3>顾客申请</h3>
+          <h3>两种开卡方式</h3>
+
+          <p><strong>方式 A：你直接给人开（推荐，最快）</strong></p>
           <ol>
-            <li>打开 <a href="member.html">会员</a>，填手机号和称呼</li>
-            <li>选微信或支付宝，扫码付 100 元（<strong>金额要手动输</strong>）</li>
-            <li>把付款单号填进去，提交</li>
+            <li>打开 <a href="members.html">会员管理</a>，输口令</li>
+            <li>点右上角「新增会员」，填手机号、称呼（备注随便写，只有你看得到）</li>
+            <li>「顺便开通几天」默认 365，点保存 —— 人当场就是会员了，卡号自动生成</li>
+          </ol>
+          <p>收钱还是线下收（微信转账/现金都行），这一步只是建档。想先建档不收钱，把天数改成 <code>0</code>。</p>
+
+          <p><strong>方式 B：顾客自己在网站上申请</strong></p>
+          <ol>
+            <li>顾客打开 <a href="member.html">会员</a>，填手机号和称呼</li>
+            <li>点「立即付款」，选微信或支付宝，长按二维码识别付款（金额手动输 100）</li>
+            <li>付完把交易单号填进去，提交——你那边就多一条「待确认」</li>
+            <li>你打开 <a href="members.html">会员管理</a>，看到「待确认」名单和交易单号</li>
+            <li>核对到账后点「到账了，开通一年」；不对就点「驳回」</li>
           </ol>
 
-          <h3>你确认</h3>
-          <ol>
-            <li>打开 <a href="orders.html">我的订单</a> → 「店家」</li>
-            <li>往下拉，看到「会员开通申请」，有手机号和单号</li>
-            <li>核对到账后点「已到账，开通会员」</li>
-            <li>顾客刷新会员页，就能看到会员卡和到期日</li>
-          </ol>
+          <div class="doc-note">
+            <strong>方式 B 只在同一台设备上成立。</strong>
+            会员名单存在你这台设备的浏览器里，顾客用自己手机申请，你这边看不到。
+            想让顾客在自己手机上申请、你远程确认，得先接云端——这件事还没做。
+          </div>
 
-          <p>会员权益的文案在 <code>assets/shop-config.js</code> 的 <code>member.perks</code> 里，改完页面自动跟着变。</p>
+          <h3>会员管理台能干什么</h3>
+          <table>
+            <thead>
+              <tr><th>按钮</th><th>作用</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>新增会员</td><td>手动建档，可顺便开通</td></tr>
+              <tr><td>续一年</td><td>到期日往后顺延 365 天。还在有效期内的就叠加上去，不会吞掉剩余天数</td></tr>
+              <tr><td>开通一年</td><td>给过期或没开通的人重新开，从今天算起</td></tr>
+              <tr><td>停用 / 恢复使用</td><td>暂停用卡，记录不删，随时能救回来</td></tr>
+              <tr><td>改资料</td><td>改称呼、手机号、备注</td></tr>
+              <tr><td>删除</td><td>点两次才真的删（第一次变成「确定删除？」）</td></tr>
+              <tr><td>导出表格</td><td>下载 CSV，Excel / WPS 双击就能开</td></tr>
+              <tr><td>备份 / 恢复</td><td>下载或读入 <code>.json</code> 备份。换电脑、换浏览器靠这个搬数据</td></tr>
+            </tbody>
+          </table>
+
+          <p>顶上有四个数字：总人数、生效中、待确认、30 天内到期。下面可以按状态筛，也可以搜名字、手机号、卡号。</p>
+
+          <h3>卡号</h3>
+
+          <p>每位会员自动有个卡号，形如 <code>MD-0001</code>，开通时分配，之后不变。顾客在 <a href="member.html">会员页</a> 能自己看到，到店报手机号或卡号都行。</p>
+
+          <h3>改会员价 / 权益</h3>
+
+          <p>会员价和天数在 <code>assets/shop-config.js</code> 的 <code>member.price</code> 和 <code>member.days</code>；
+             权益文案在 <code>member.perks</code> 里，改完页面自动跟着变。</p>
         </section>
 
         <!-- ================= 6 ================= -->
@@ -313,9 +358,17 @@
                 <td>收款人称呼，填了会显示「转给 XXX」。现在是空的</td>
               </tr>
               <tr>
+                <td><code>pay.methods[].link</code></td>
+                <td>字符串</td>
+                <td>二维码里装的那串东西。填了之后手机上会多一个「直接打开微信/支付宝付款」的按钮。
+                    微信那项是 <code>wxp://…</code>，支付宝那项是 <code>https://qr.alipay.com/…</code>。
+                    不填也不影响用，只是少了这个快捷按钮</td>
+              </tr>
+              <tr>
                 <td><code>pay.default</code></td>
                 <td>字符串</td>
-                <td>默认选中哪个支付方式，写某项的 <code>id</code>，现在是 <code>'wechat'</code></td>
+                <td>默认选中哪个支付方式，写某项的 <code>id</code>，现在是 <code>'wechat'</code>。
+                    （在微信里打开会自动选微信，在支付宝里打开会自动选支付宝，不受这个影响）</td>
               </tr>
               <tr>
                 <td><code>pay.note</code></td>
@@ -367,7 +420,8 @@
               <tr><td><code>mandao_cart_v1</code></td><td>购物车</td></tr>
               <tr><td><code>mandao_orders_v1</code></td><td>所有订单</td></tr>
               <tr><td><code>mandao_counter_v1</code></td><td>取餐号计数器（按天重置）</td></tr>
-              <tr><td><code>mandao_member_v1</code></td><td>会员状态、到期时间</td></tr>
+              <tr><td><code>mandao_members_v1</code></td><td>会员名单（现在主用的就是这个）</td></tr>
+<tr><td><code>mandao_member_v1</code></td><td>旧版的单条会员记录，已经自动迁进上面那个，可以不管它</td></tr>
               <tr><td><code>mandao_session_v1</code></td><td>登录的手机号</td></tr>
               <tr><td><code>mandao_admin_v1</code></td><td>是否已解锁后台</td></tr>
               <tr><td><code>mandao_pay_method_v1</code></td><td>顾客上次选的支付方式</td></tr>
@@ -393,8 +447,9 @@
             </thead>
             <tbody>
               <tr><td><code>assets/shop-config.js</code></td><td><strong>你唯一需要手动改的文件</strong>：店铺信息、收款码、会员价、口令</td></tr>
-              <tr><td><code>assets/shop-core.js</code></td><td>数据层：菜单、购物车、订单、取餐号、会员、状态机。里面也有初始菜单 <code>SEED_GOODS</code></td></tr>
-              <tr><td><code>assets/shop-pay.js</code></td><td>收款码组件：微信/支付宝切换</td></tr>
+              <tr><td><code>assets/shop-core.js</code></td><td>数据层：菜单、购物车、订单、取餐号、会员名单、状态机。里面也有初始菜单 <code>SEED_GOODS</code></td></tr>
+              <tr><td><code>assets/shop-pay.js</code></td><td>付款弹层：二维码、长按识别提示、跳 App 按钮、填单号</td></tr>
+              <tr><td><code>members.html</code></td><td>会员管理台（店家）</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
               <tr><td><code>styles/global.css</code></td><td>全站设计变量（颜色、字体、留白）</td></tr>
               <tr><td><code>assets/pay-wechat.png</code></td><td>微信收款码（480×480）</td></tr>
@@ -428,7 +483,13 @@
               <tr>
                 <td>手机上扫不了自己的屏幕</td>
                 <td>同一台设备没法拍自己</td>
-                <td>页面有提示：长按存图再从相册识别</td>
+                <td>弹层里改成「长按二维码 → 识别图中二维码」，不用再存图；
+                    手机浏览器还能直接跳进 App 付款</td>
+              </tr>
+              <tr>
+                <td>会员名单只在这台设备上</td>
+                <td>存在 localStorage，没有后端</td>
+                <td>换电脑用「备份 / 恢复」搬；想多人同时看要接云端</td>
               </tr>
               <tr>
                 <td>每笔收款要你手动确认</td>
@@ -467,6 +528,18 @@
           <h2>十、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-11-30</span>
+              <span class="t">付款改成一个弹出面板：提交订单后自动弹出来，二维码放大到能长按识别，
+                金额可一键复制，手机上多一个「直接打开微信/支付宝付款」的按钮，
+                付完在同一个面板里填单号。不用再保存图片去相册识别。</span>
+            </li>
+            <li>
+              <span class="d">2026-11-30</span>
+              <span class="t">新增<a href="members.html">会员管理</a>：会员名单、手动开卡、续费顺延、
+                停用恢复、搜索筛选、卡号 <code>MD-0001</code>、导出 CSV、备份/恢复 JSON。
+                老的单条会员记录会自动迁进名单，不会丢。</span>
+            </li>
             <li>
               <span class="d">2026-11-30</span>
               <span class="t">域名 <code>mandao.life</code> 正式启用：阿里云解析指向 GitHub Pages，
@@ -516,6 +589,7 @@
       <a href="order.html">点单</a>
       <a href="orders.html">店家台</a>
       <a href="menu-admin.html">菜单管理</a>
+      <a href="members.html">会员管理</a>
       <a href="member.html">会员</a>
     </nav>
   </div>
