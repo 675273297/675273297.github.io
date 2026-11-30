@@ -41,6 +41,10 @@ window.MANDAO_SHOP_CONFIG = {
      个人收款码是「静态码」：扫码的人要自己输入金额，程序没法把金额
      塞进码里（那需要商家收款码，要营业执照）。所以页面会把金额写得
      很大，提示顾客手动输入，这一步绕不过去。
+
+     link 字段：二维码里装的那串东西，填了之后手机上会多出一个
+     「直接打开 App 付款」的按钮，一步跳到付款页，不用扫码。
+     不填也完全能正常用（就靠长按识别 / 扫码）。
      --------------------------------------------------------------- */
   pay: {
     // 收款方式。想加别的（比如另一个支付宝账号），照着往数组里再加一项。
@@ -50,14 +54,18 @@ window.MANDAO_SHOP_CONFIG = {
         name: '微信支付',
         qr: 'assets/pay-wechat.png',
         payee: '',                    // 收款人称呼，填了会显示「转给 XXX」
-        hint: '打开微信 → 扫一扫'
+        hint: '打开微信 → 扫一扫',
+        // 微信收款码里的 wxp:// 串。手机浏览器（微信外）能直接拉起微信付款。
+        link: 'wxp://f2f02vSvF0fAoXi9tVhhjg6CES5GD2d2wS6oQR26ffdL-CEovMPp7oi9ec5H7VIMQRFC'
       },
       {
         id: 'alipay',
         name: '支付宝',
         qr: 'assets/pay-alipay.png',
         payee: '',
-        hint: '打开支付宝 → 扫一扫'
+        hint: '打开支付宝 → 扫一扫',
+        // 支付宝收款码里的链接。点一下就能跳进支付宝付款页。
+        link: 'https://qr.alipay.com/fkx10720p51rkajcy8jd1a3'
       }
     ],
 
