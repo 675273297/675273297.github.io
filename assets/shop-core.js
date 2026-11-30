@@ -29,6 +29,7 @@
     orders: 'mandao_orders_v1',
     counter: 'mandao_counter_v1',
     member: 'mandao_member_v1',
+    members: 'mandao_members_v1',
     session: 'mandao_session_v1',
     admin: 'mandao_admin_v1',
     categories: 'mandao_categories_v1'
@@ -945,39 +946,285 @@
     try { global.localStorage.removeItem(K.session); } catch (e) {}
   }
 
-  /**
-   * 会员状态
-   * 返回 { status, active, daysLeft, expiresAtText, ... }
-   * status: none 未开通 / pending 待确认 / active 生效中 / expired 已过期
-   */
-  function getMember() {
-    var m = read(K.member, null);
-    var cfg = memberCfg();
-    if (!m) {
-      return {
-        status: 'none', active: false, price: cfg.price, days: cfg.days,
-        expiresAtText: '', daysLeft: 0, proof: '', phone: ''
-      };
-    }
-    var active = m.status === 'active' && m.expiresAt > Date.now();
-    var status = m.status === 'active' ? (active ? 'active' : 'expired') : m.status;
-    var daysLeft = active ? Math.ceil((m.expiresAt - Date.now()) / 86400000) : 0;
+  /* ---------- 会员名单 ----------
+     一个手机号一条记录。以前只存「当前这台设备的一个人」，现在改成名单，
+     店家后台能看全部、能手动加人、能续费、能停用。
+     老的单条记录会在第一次读取时自动搬进名单，不会丢。 */
 
+  var MEMBER_STATUS = {
+    none: '未开通',
+    pending: '待确认',
+    active: '生效中',
+    expired: '已过期',
+    frozen: '已停用'
+  };
+
+  function mix(a, b) {
+    var out = {}, k;
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) out[k] = a[k];
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) out[k] = b[k];
+    return out;
+  }
+
+  function normalizeMember(raw) {
+    var m = raw || {};
     return {
-      status: status,
-      active: active,
-      price: cfg.price,
-      days: cfg.days,
-      phone: m.phone || '',
-      name: m.name || '',
-      proof: m.proof || '',
-      appliedAt: m.appliedAt || 0,
-      activatedAt: m.activatedAt || 0,
-      expiresAt: m.expiresAt || 0,
-      expiresAtText: m.expiresAt ? formatDate(m.expiresAt) : '',
-      daysLeft: daysLeft
+      id: m.id || uid('mem'),
+      phone: String(m.phone || ''),
+      name: String(m.name || ''),
+      cardNo: String(m.cardNo || ''),
+      status: m.status || 'pending',
+      note: String(m.note || ''),
+      proof: String(m.proof || ''),
+      appliedAt: Number(m.appliedAt) || 0,
+      activatedAt: Number(m.activatedAt) || 0,
+      expiresAt: Number(m.expiresAt) || 0,
+      createdAt: Number(m.createdAt) || Date.now(),
+      history: Array.isArray(m.history) ? m.history : []
     };
   }
+
+  /** 读整份名单，顺手把老的单条记录迁过来 */
+  function allMembers() {
+    var list = read(K.members, null);
+
+    if (!Array.isArray(list)) {
+      list = [];
+      var old = read(K.member, null);
+      if (old && old.phone) list.push(normalizeMember(old));
+      write(K.members, list);
+    }
+
+    var out = list.map(normalizeMember);
+
+    // 老记录没有卡号，补一个
+    var dirty = false;
+    out.forEach(function (m) {
+      if (!m.cardNo) {
+        m.cardNo = nextCardNo(out);
+        dirty = true;
+      }
+    });
+    if (dirty) write(K.members, out);
+
+    return out;
+  }
+
+  /** 给一条记录补上算出来的字段：状态文字、剩余天数、文本日期 */
+  function decorateMember(m) {
+    var now = Date.now();
+    var stillValid = m.status === 'active' && m.expiresAt > now;
+    var status = (m.status === 'active' && !stillValid) ? 'expired' : m.status;
+    var daysLeft = stillValid ? Math.ceil((m.expiresAt - now) / 86400000) : 0;
+
+    return mix(m, {
+      status: status,
+      statusText: MEMBER_STATUS[status] || status,
+      active: status === 'active',
+      daysLeft: daysLeft,
+      expiringSoon: stillValid && daysLeft <= 30,
+      expiresAtText: m.expiresAt ? formatDate(m.expiresAt) : '',
+      activatedAtText: m.activatedAt ? formatDate(m.activatedAt) : '',
+      appliedAtText: m.appliedAt ? formatDate(m.appliedAt) : ''
+    });
+  }
+
+  /** 卡号：MD-0001，按已有最大号往后排 */
+  function nextCardNo(list) {
+    var max = 0;
+    list.forEach(function (m) {
+      var n = parseInt(String(m.cardNo || '').replace(/\D/g, ''), 10);
+      if (n > max) max = n;
+    });
+    var s = String(max + 1);
+    while (s.length < 4) s = '0' + s;
+    return 'MD-' + s;
+  }
+
+  function listMembers() {
+    return allMembers().map(decorateMember);
+  }
+
+  function getMemberById(id) {
+    var list = allMembers();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return decorateMember(list[i]);
+    }
+    return null;
+  }
+
+  function findMemberByPhone(phone) {
+    var p = String(phone || '').trim();
+    if (!p) return null;
+    var list = allMembers();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].phone === p) return decorateMember(list[i]);
+    }
+    return null;
+  }
+
+  function findPendingMember() {
+    var list = listMembers();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].status === 'pending') return list[i];
+    }
+    return null;
+  }
+
+  /** 当前登录者的会员状态（member.html 用） */
+  function getMember() {
+    var cfg = memberCfg();
+    var session = getSession();
+    var m = session ? findMemberByPhone(session.phone) : null;
+
+    if (!m) {
+      return {
+        status: 'none', statusText: MEMBER_STATUS.none, active: false,
+        price: cfg.price, days: cfg.days,
+        expiresAtText: '', daysLeft: 0, expiringSoon: false,
+        proof: '', phone: '', name: '', cardNo: '', note: '',
+        appliedAt: 0, activatedAt: 0, activatedAtText: '', appliedAtText: ''
+      };
+    }
+    return mix(m, { price: cfg.price, days: cfg.days });
+  }
+
+  /**
+   * 新增或修改一位会员。
+   * input: { id, phone, name, note, activate, days, amount }
+   *   带 id        -> 改这一条的基本信息
+   *   不带 id      -> 新加一条
+   *   activate=true -> 加完直接开通
+   */
+  function saveMember(input) {
+    var opt = input || {};
+    var now = Date.now();
+    var phone = String(opt.phone || '').trim();
+    if (!/^1[3-9]\d{9}$/.test(phone)) return { ok: false, msg: '请填写 11 位手机号' };
+
+    var name = String(opt.name || '').trim().slice(0, 12);
+    var note = String(opt.note || '').trim().slice(0, 60);
+    var list = allMembers();
+
+    var idx = -1;
+    if (opt.id) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === opt.id) { idx = i; break; }
+      }
+      if (idx < 0) return { ok: false, msg: '没找到这位会员' };
+    }
+
+    for (var j = 0; j < list.length; j++) {
+      if (list[j].phone === phone && j !== idx) {
+        return { ok: false, msg: '这个手机号已经有记录了' };
+      }
+    }
+
+    var id;
+    if (idx >= 0) {
+      list[idx].phone = phone;
+      if (name) list[idx].name = name;
+      list[idx].note = note;
+      id = list[idx].id;
+      write(K.members, list);
+    } else {
+      var m = normalizeMember({
+        phone: phone, name: name, note: note,
+        cardNo: nextCardNo(list),
+        status: 'none', createdAt: now
+      });
+      list.push(m);
+      id = m.id;
+      write(K.members, list);
+
+      if (opt.activate) {
+        return activateMemberById(id, opt.days, opt.amount);
+      }
+    }
+
+    return { ok: true, member: getMemberById(id) };
+  }
+
+  /**
+   * 开通 / 续费。
+   * 还在有效期内的，从原到期日往后顺延；已过期或没开通的，从今天算起。
+   */
+  function activateMemberById(id, days, amount) {
+    var cfg = memberCfg();
+    var d = Number(days) || cfg.days;
+    var list = allMembers();
+    var m = null;
+
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { m = list[i]; break; }
+    }
+    if (!m) return { ok: false, msg: '没找到这位会员' };
+
+    var now = Date.now();
+    var base = (m.status === 'active' && m.expiresAt > now) ? m.expiresAt : now;
+
+    m.status = 'active';
+    if (!m.activatedAt) m.activatedAt = now;
+    m.expiresAt = base + d * 86400000;
+    m.updatedAt = now;
+    m.history.push({
+      at: now,
+      type: m.history.length ? 'renew' : 'activate',
+      days: d,
+      amount: Number(amount) || 0,
+      until: m.expiresAt
+    });
+
+    write(K.members, list);
+    return { ok: true, member: decorateMember(m) };
+  }
+
+  /** 停用（不删记录，续费时还能救回来） */
+  function freezeMember(id, frozen) {
+    var list = allMembers();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id !== id) continue;
+      if (frozen === false) {
+        list[i].status = list[i].expiresAt > Date.now() ? 'active' : 'expired';
+      } else {
+        list[i].status = 'frozen';
+      }
+      list[i].updatedAt = Date.now();
+      write(K.members, list);
+      return { ok: true, member: decorateMember(list[i]) };
+    }
+    return { ok: false, msg: '没找到这位会员' };
+  }
+
+  function removeMember(id) {
+    var list = allMembers();
+    var out = [];
+    var hit = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { hit = true; continue; }
+      out.push(list[i]);
+    }
+    if (!hit) return { ok: false, msg: '没找到这位会员' };
+    write(K.members, out);
+    return { ok: true };
+  }
+
+  /** 店家统计：总人数、生效、待确认、快到期 */
+  function memberStats() {
+    var list = listMembers();
+    var out = { total: list.length, active: 0, pending: 0, expired: 0, frozen: 0, expiringSoon: 0 };
+
+    list.forEach(function (m) {
+      if (m.status === 'active') out.active += 1;
+      else if (m.status === 'pending') out.pending += 1;
+      else if (m.status === 'expired') out.expired += 1;
+      else if (m.status === 'frozen') out.frozen += 1;
+      if (m.expiringSoon) out.expiringSoon += 1;
+    });
+    return out;
+  }
+
+  /* ---------- 顾客侧：申请开通 ---------- */
 
   /** 提交会员申请（填了付款单号） */
   function applyMember(proof) {
@@ -989,44 +1236,127 @@
     if (text.length < 4) return { ok: false, msg: '请填写完整的付款单号' };
     if (text.length > max) return { ok: false, msg: '单号太长了，请只填交易单号' };
 
-    var m = read(K.member, null);
-    if (m && m.status === 'pending') return { ok: false, msg: '申请已经提交了，等店家确认就好' };
-    if (m && m.status === 'active' && m.expiresAt > Date.now()) {
-      return { ok: false, msg: '会员还在有效期内' };
+    var now = Date.now();
+    var list = allMembers();
+    var idx = -1;
+
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].phone === session.phone) { idx = i; break; }
     }
 
-    var now = Date.now();
-    write(K.member, {
+    if (idx >= 0) {
+      var m = list[idx];
+      if (m.status === 'pending') return { ok: false, msg: '申请已经提交了，等店家确认就好' };
+      if (m.status === 'active' && m.expiresAt > now) return { ok: false, msg: '会员还在有效期内' };
+
+      m.status = 'pending';
+      m.proof = text;
+      m.appliedAt = now;
+      if (!m.name) m.name = session.name;
+      write(K.members, list);
+      return { ok: true };
+    }
+
+    list.push(normalizeMember({
       phone: session.phone,
       name: session.name,
+      cardNo: nextCardNo(list),
       status: 'pending',
       proof: text,
       appliedAt: now
-    });
+    }));
+    write(K.members, list);
     return { ok: true };
   }
 
-  /** 店家确认会员费到账 -> 生效 */
+  /** 兼容老调用：开通「当前登录的人」那条待确认记录 */
   function activateMember() {
-    var m = read(K.member, null);
-    if (!m) return { ok: false, msg: '没有待开通的申请' };
+    var m = getMember();
+    if (!m || !m.id) return { ok: false, msg: '没有待开通的申请' };
     if (m.status !== 'pending') return { ok: false, msg: '这条申请已经处理过了' };
-
-    var cfg = memberCfg();
-    var now = Date.now();
-    m.status = 'active';
-    m.activatedAt = now;
-    m.expiresAt = now + cfg.days * 86400000;
-    write(K.member, m);
-    return { ok: true, member: getMember() };
+    return activateMemberById(m.id);
   }
 
+  /** 驳回「当前登录的人」的申请 */
   function rejectMember() {
-    var m = read(K.member, null);
-    if (!m || m.status !== 'pending') return { ok: false, msg: '没有待处理的申请' };
-    try { global.localStorage.removeItem(K.member); } catch (e) {}
-    return { ok: true };
+    var m = getMember();
+    if (!m || !m.id || m.status !== 'pending') {
+      return { ok: false, msg: '没有待处理的申请' };
+    }
+    return removeMember(m.id);
   }
+
+  /* ---------- 备份：导出 / 导入 ---------- */
+
+  function exportMembersJson() {
+    return JSON.stringify({
+      shop: (CFG.shop && CFG.shop.name) || '慢岛',
+      at: Date.now(),
+      members: allMembers()
+    }, null, 2);
+  }
+
+  /** CSV 带 BOM，双击用 Excel 打开不会乱码 */
+  function exportMembersCsv() {
+    var head = ['卡号', '称呼', '手机号', '状态', '开通日期', '到期日期', '剩余天数', '备注'];
+    var rows = listMembers().map(function (m) {
+      return [m.cardNo, m.name, m.phone, m.statusText,
+              m.activatedAtText, m.expiresAtText,
+              m.active ? m.daysLeft : '', m.note];
+    });
+
+    var lines = [head].concat(rows).map(function (r) {
+      return r.map(function (c) {
+        var s = String(c == null ? '' : c);
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    });
+
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  }
+
+  /** 导入 JSON（合并：同手机号的覆盖，新的追加） */
+  function importMembersJson(text) {
+    var data;
+    try {
+      data = JSON.parse(String(text || ''));
+    } catch (e) {
+      return { ok: false, msg: 'JSON 格式不对，请用导出的文件' };
+    }
+
+    var incoming = data && Array.isArray(data.members) ? data.members
+      : (Array.isArray(data) ? data : null);
+    if (!incoming) return { ok: false, msg: '文件里没有会员数据' };
+
+    var list = allMembers();
+    var byPhone = {};
+    list.forEach(function (m) { byPhone[m.phone] = m; });
+
+    var added = 0, updated = 0;
+    incoming.forEach(function (raw) {
+      var m = normalizeMember(raw);
+      if (!m.phone) return;
+      if (byPhone[m.phone]) {
+        var exist = byPhone[m.phone];
+        exist.name = m.name || exist.name;
+        exist.note = m.note || exist.note;
+        exist.status = m.status;
+        exist.activatedAt = m.activatedAt;
+        exist.expiresAt = m.expiresAt;
+        exist.cardNo = exist.cardNo || m.cardNo;
+        updated += 1;
+      } else {
+        if (!m.cardNo) m.cardNo = nextCardNo(list);
+        list.push(m);
+        byPhone[m.phone] = m;
+        added += 1;
+      }
+    });
+
+    write(K.members, list);
+    return { ok: true, added: added, updated: updated, total: list.length };
+  }
+
 
   /* ============================================================
      店家口令
@@ -1103,14 +1433,27 @@
     todayStats: todayStats,
 
     // 会员
+    MEMBER_STATUS: MEMBER_STATUS,
     memberCfg: memberCfg,
     getSession: getSession,
     signIn: signIn,
     signOut: signOut,
     getMember: getMember,
+    listMembers: listMembers,
+    getMemberById: getMemberById,
+    findMemberByPhone: findMemberByPhone,
+    findPendingMember: findPendingMember,
+    saveMember: saveMember,
+    activateMemberById: activateMemberById,
+    freezeMember: freezeMember,
+    removeMember: removeMember,
+    memberStats: memberStats,
     applyMember: applyMember,
     activateMember: activateMember,
     rejectMember: rejectMember,
+    exportMembersJson: exportMembersJson,
+    exportMembersCsv: exportMembersCsv,
+    importMembersJson: importMembersJson,
 
     // 店家
     isAdminUnlocked: isAdminUnlocked,
