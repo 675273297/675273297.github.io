@@ -1,0 +1,567 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会员管理 · 慢岛生活</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf7f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/shop.css?v=3">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 38.5c3.2 2.4 6.4 2.4 9.6 0s6.4-2.4 9.6 0 6.4-2.4 9.6 0" stroke="var(--moss)" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 26v-6M24 24.5c-2.1 0-3.4-1.3-3.4-3.2M24 22.6c1.7 0 2.8-1 2.8-2.6" stroke="var(--moss)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="order.html">点单</a>
+      <a href="explore.html">探索</a>
+      <a href="about.html">关于</a>
+      <a href="member.html">会员</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap sd-page" id="app"></div>
+</main>
+
+<div class="sd-toast" id="toast" role="status" aria-live="polite"></div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="orders.html">订单管理</a>
+      <a href="members.html">会员管理</a>
+      <a href="menu-admin.html">菜单管理</a>
+      <a href="manual.html">使用手册</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/shop-config.js?v=3"></script>
+<script src="assets/shop-core.js?v=3"></script>
+<script>
+(function () {
+  'use strict';
+
+  var Shop = window.MandaoShop;
+  var CFG = Shop.config || {};
+  var elApp = document.getElementById('app');
+  var elToast = document.getElementById('toast');
+  var toastTimer = null;
+
+  var view = {
+    filter: 'all',
+    q: '',
+    form: null,      // { id, phone, name, note, days } 有值就显示表单
+    confirmDelete: '' // 二次确认删除的会员 id
+  };
+
+  /* ---------- 基础 ---------- */
+
+  function toast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      elToast.classList.remove('is-on');
+    }, 2400);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function cfgDays() { return Shop.memberCfg().days; }
+  function cfgPrice() { return Shop.memberCfg().price; }
+
+  function download(filename, text, mime) {
+    try {
+      var blob = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      return true;
+    } catch (e) {
+      toast('下载失败，换个浏览器试试');
+      return false;
+    }
+  }
+
+  function today() {
+    var d = new Date();
+    var p = function (n) { return n < 10 ? '0' + n : String(n); };
+    return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+  }
+
+  /* ---------- 解锁 ---------- */
+
+  function renderGate() {
+    elApp.innerHTML =
+      '<div class="gate">' +
+        '<svg class="gate-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">' +
+          '<rect x="11" y="21" width="26" height="19" rx="4" stroke="currentColor" stroke-width="1.9"/>' +
+          '<path d="M17 21v-5a7 7 0 0 1 14 0v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<circle cx="24" cy="30" r="2.2" fill="currentColor"/>' +
+        '</svg>' +
+        '<h1>店家专用</h1>' +
+        '<p>这一页是给店里自己看的，<br>输入口令进来。</p>' +
+        '<div class="sd-field" style="text-align:left">' +
+          '<label class="sd-label" for="pin">店家口令</label>' +
+          '<input class="sd-input" id="pin" type="password" inputmode="numeric" ' +
+            'maxlength="12" autocomplete="off" placeholder="四位口令">' +
+        '</div>' +
+        '<button class="submit-btn" type="button" id="unlockBtn" ' +
+          'style="width:100%;margin-top:22px">进去</button>' +
+        '<div class="gate-note">口令在 assets/shop-config.js 里的 admin.pin。<br>' +
+          '它只防误点，不是真正的安全措施。</div>' +
+      '</div>';
+
+    var pin = document.getElementById('pin');
+    var btn = document.getElementById('unlockBtn');
+
+    function submit() {
+      var res = Shop.unlockAdmin(pin ? pin.value : '');
+      if (!res.ok) {
+        toast(res.msg);
+        if (pin) { pin.value = ''; pin.focus(); }
+        return;
+      }
+      render();
+    }
+
+    btn.addEventListener('click', submit);
+    pin.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') submit();
+    });
+    pin.focus();
+  }
+
+  /* ---------- 筛选 ---------- */
+
+  var FILTERS = [
+    ['all', '全部'],
+    ['active', '生效中'],
+    ['pending', '待确认'],
+    ['expiring', '30天内到期'],
+    ['expired', '已过期'],
+    ['frozen', '已停用']
+  ];
+
+  function applyFilter(list) {
+    var q = view.q.trim().toLowerCase();
+
+    return list.filter(function (m) {
+      if (view.filter === 'expiring') {
+        if (!m.expiringSoon) return false;
+      } else if (view.filter !== 'all' && m.status !== view.filter) {
+        return false;
+      }
+      if (!q) return true;
+      return (m.name + ' ' + m.phone + ' ' + m.cardNo + ' ' + m.note)
+        .toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  /** 待确认的排最前，其次按到期日从近到远 */
+  function sortMembers(list) {
+    var rank = { pending: 0, active: 1, expired: 2, frozen: 3, none: 4 };
+    return list.slice().sort(function (a, b) {
+      var ra = rank[a.status] == null ? 9 : rank[a.status];
+      var rb = rank[b.status] == null ? 9 : rank[b.status];
+      if (ra !== rb) return ra - rb;
+      if (a.status === 'active' && b.status === 'active') {
+        return a.expiresAt - b.expiresAt;
+      }
+      return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+    });
+  }
+
+  /* ---------- 单行 ---------- */
+
+  function badgeClass(status) {
+    return 'mem-badge is-' + status;
+  }
+
+  function rowHtml(m) {
+    var actions = '';
+    var id = esc(m.id);
+
+    if (m.status === 'pending') {
+      actions += '<button class="mini-btn is-main" type="button" data-act="activate" data-id="' + id + '">' +
+        '到账了，开通一年</button>';
+      actions += '<button class="mini-btn" type="button" data-act="reject" data-id="' + id + '">驳回</button>';
+    } else if (m.status === 'active') {
+      actions += '<button class="mini-btn is-main" type="button" data-act="renew" data-id="' + id + '">' +
+        '续一年</button>';
+      actions += '<button class="mini-btn" type="button" data-act="freeze" data-id="' + id + '">停用</button>';
+    } else if (m.status === 'frozen') {
+      actions += '<button class="mini-btn is-main" type="button" data-act="unfreeze" data-id="' + id + '">' +
+        '恢复使用</button>';
+    } else {
+      actions += '<button class="mini-btn is-main" type="button" data-act="activate" data-id="' + id + '">' +
+        '开通一年</button>';
+    }
+
+    actions += '<button class="mini-btn" type="button" data-act="edit" data-id="' + id + '">改资料</button>';
+
+    if (view.confirmDelete === m.id) {
+      actions += '<button class="mini-btn is-danger" type="button" data-act="delete" data-id="' + id + '">' +
+        '确定删除？</button>';
+      actions += '<button class="mini-btn" type="button" data-act="cancel-delete" data-id="' + id + '">算了</button>';
+    } else {
+      actions += '<button class="mini-btn" type="button" data-act="ask-delete" data-id="' + id + '">删除</button>';
+    }
+
+    var meta = '';
+    if (m.status === 'active') {
+      meta = '<div class="mem-meta">' +
+        '<span>到期 <strong>' + esc(m.expiresAtText) + '</strong></span>' +
+        '<span' + (m.expiringSoon ? ' class="is-warn"' : '') + '>还剩 <strong>' + m.daysLeft + '</strong> 天</span>' +
+        '<span>开通 ' + esc(m.activatedAtText || '—') + '</span>' +
+      '</div>';
+    } else if (m.status === 'pending') {
+      meta = '<div class="mem-meta">' +
+        '<span>申请于 ' + esc(m.appliedAtText || '—') + '</span>' +
+        '<span>单号 <code>' + esc(m.proof || '—') + '</code></span>' +
+      '</div>';
+    } else if (m.status === 'expired') {
+      meta = '<div class="mem-meta">' +
+        '<span>已于 <strong>' + esc(m.expiresAtText || '—') + '</strong> 到期</span>' +
+      '</div>';
+    } else if (m.status === 'frozen') {
+      meta = '<div class="mem-meta">' +
+        '<span>已停用' + (m.expiresAtText ? ' · 原到期 ' + esc(m.expiresAtText) : '') + '</span>' +
+      '</div>';
+    } else {
+      meta = '<div class="mem-meta"><span>还没开通</span></div>';
+    }
+
+    return '<article class="mem-row' + (m.status === 'pending' ? ' is-pending' : '') + '">' +
+      '<div class="mem-row-top">' +
+        '<div class="mem-who">' +
+          '<span class="mem-name">' + esc(m.name || '未填称呼') + '</span>' +
+          '<span class="' + badgeClass(m.status) + '">' + esc(m.statusText) + '</span>' +
+        '</div>' +
+        '<span class="mem-card-no">' + esc(m.cardNo || '—') + '</span>' +
+      '</div>' +
+      '<div class="mem-phone">' + esc(m.phone) + '</div>' +
+      meta +
+      (m.note ? '<div class="mem-note">' + esc(m.note) + '</div>' : '') +
+      '<div class="mem-actions">' + actions + '</div>' +
+    '</article>';
+  }
+
+  /* ---------- 表单 ---------- */
+
+  function formHtml() {
+    var f = view.form;
+    var isEdit = !!f.id;
+
+    return '<section class="sd-card mem-form">' +
+      '<h2 class="sd-card-title">' + (isEdit ? '改资料' : '新增会员') + '</h2>' +
+      '<div class="sd-field">' +
+        '<label class="sd-label" for="fPhone">手机号</label>' +
+        '<input class="sd-input" id="fPhone" type="tel" inputmode="numeric" maxlength="11" ' +
+          'value="' + esc(f.phone) + '" placeholder="11 位手机号">' +
+      '</div>' +
+      '<div class="sd-field">' +
+        '<label class="sd-label" for="fName">怎么称呼</label>' +
+        '<input class="sd-input" id="fName" type="text" maxlength="12" ' +
+          'value="' + esc(f.name) + '" placeholder="选填，比如「小林」">' +
+      '</div>' +
+      '<div class="sd-field">' +
+        '<label class="sd-label" for="fNote">备注</label>' +
+        '<input class="sd-input" id="fNote" type="text" maxlength="60" ' +
+          'value="' + esc(f.note) + '" placeholder="选填，只有你看得到">' +
+      '</div>' +
+      (isEdit ? '' :
+        '<div class="sd-field">' +
+          '<label class="sd-label" for="fDays">顺便开通几天</label>' +
+          '<input class="sd-input" id="fDays" type="number" min="0" max="3650" ' +
+            'value="' + esc(f.days) + '">' +
+          '<p class="sd-hint">填 0 就先只建档，不收钱。<br>' +
+            '默认 ' + cfgDays() + ' 天（一年）。</p>' +
+        '</div>') +
+      '<div class="mem-form-actions">' +
+        '<button class="submit-btn" type="button" id="fSave" style="flex:1">保存</button>' +
+        '<button class="mini-btn" type="button" id="fCancel">取消</button>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function bindForm() {
+    var save = document.getElementById('fSave');
+    var cancel = document.getElementById('fCancel');
+    if (!save) return;
+
+    save.addEventListener('click', function () {
+      var phone = document.getElementById('fPhone').value;
+      var name = document.getElementById('fName').value;
+      var note = document.getElementById('fNote').value;
+      var daysEl = document.getElementById('fDays');
+      var days = daysEl ? Number(daysEl.value) || 0 : 0;
+
+      var res = Shop.saveMember({
+        id: view.form.id || '',
+        phone: phone,
+        name: name,
+        note: note,
+        activate: !view.form.id && days > 0,
+        days: days,
+        amount: days > 0 ? cfgPrice() : 0
+      });
+
+      if (!res.ok) { toast(res.msg); return; }
+
+      view.form = null;
+      toast(days > 0 && !res.member.activatedAt ? '已建档并开通' : '已保存');
+      render();
+    });
+
+    cancel.addEventListener('click', function () {
+      view.form = null;
+      render();
+    });
+
+    var phoneInput = document.getElementById('fPhone');
+    if (phoneInput) phoneInput.focus();
+  }
+
+  /* ---------- 页面 ---------- */
+
+  function render() {
+    if (!Shop.isAdminUnlocked()) {
+      renderGate();
+      return;
+    }
+
+    var stats = Shop.memberStats();
+    var all = Shop.listMembers();
+    var list = applyFilter(all);
+    list = sortMembers(list);
+
+    var html = '';
+
+    html += '<div class="mem-head">' +
+      '<div>' +
+        '<h1 class="mem-title">会员管理</h1>' +
+        '<p class="mem-sub">这张名单存在这台设备上，换设备要用「备份」搬过去。</p>' +
+      '</div>' +
+      '<button class="submit-btn mem-add" type="button" id="addBtn" style="width:auto;padding:0 22px">新增会员</button>' +
+    '</div>';
+
+    html += '<div class="mem-stats">' +
+      '<div class="mem-stat"><span class="mem-stat-num">' + stats.total + '</span><span>总人数</span></div>' +
+      '<div class="mem-stat is-good"><span class="mem-stat-num">' + stats.active + '</span><span>生效中</span></div>' +
+      '<div class="mem-stat' + (stats.pending ? ' is-warn' : '') + '">' +
+        '<span class="mem-stat-num">' + stats.pending + '</span><span>待确认</span></div>' +
+      '<div class="mem-stat' + (stats.expiringSoon ? ' is-warn' : '') + '">' +
+        '<span class="mem-stat-num">' + stats.expiringSoon + '</span><span>30天内到期</span></div>' +
+    '</div>';
+
+    if (view.form) html += formHtml();
+
+    html += '<div class="mem-toolbar">' +
+      '<input class="mem-search" id="searchInput" type="search" ' +
+        'placeholder="搜名字 / 手机号 / 卡号" value="' + esc(view.q) + '">' +
+      '<div class="mem-tools">' +
+        '<button class="mini-btn" type="button" id="csvBtn">导出表格</button>' +
+        '<button class="mini-btn" type="button" id="jsonBtn">备份</button>' +
+        '<button class="mini-btn" type="button" id="importBtn">恢复</button>' +
+        '<input type="file" id="importFile" accept=".json,application/json" hidden>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="mem-filters">' +
+      FILTERS.map(function (f) {
+        return '<button class="cat-chip' + (view.filter === f[0] ? ' is-on' : '') + '" ' +
+          'type="button" data-filter="' + f[0] + '">' + f[1] + '</button>';
+      }).join('') +
+    '</div>';
+
+    if (!list.length) {
+      html += '<div class="sd-empty"><span class="sd-empty-emoji">🌿</span>' +
+        '<p>' + (all.length
+          ? '这个筛选下没有会员'
+          : '还没有会员。点「新增会员」把第一位岛民记进来。') + '</p>' +
+      '</div>';
+    } else {
+      html += '<div class="mem-list">' + list.map(rowHtml).join('') + '</div>';
+    }
+
+    html += '<p class="sd-hint" style="text-align:center;margin-top:30px">' +
+      '<button class="admin-logout" type="button" id="lockBtn">退出店家模式</button></p>';
+
+    elApp.innerHTML = html;
+    bind(all);
+  }
+
+  function bind(all) {
+    var addBtn = document.getElementById('addBtn');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        view.form = { id: '', phone: '', name: '', note: '', days: cfgDays() };
+        render();
+      });
+    }
+
+    var search = document.getElementById('searchInput');
+    if (search) {
+      search.addEventListener('input', function () {
+        view.q = search.value;
+        render();
+        var again = document.getElementById('searchInput');
+        if (again) {
+          again.focus();
+          again.setSelectionRange(view.q.length, view.q.length);
+        }
+      });
+    }
+
+    elApp.querySelectorAll('[data-filter]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        view.filter = b.getAttribute('data-filter');
+        render();
+      });
+    });
+
+    elApp.querySelectorAll('[data-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        doAction(b.getAttribute('data-act'), b.getAttribute('data-id'));
+      });
+    });
+
+    var csvBtn = document.getElementById('csvBtn');
+    if (csvBtn) {
+      csvBtn.addEventListener('click', function () {
+        download('慢岛会员-' + today() + '.csv', Shop.exportMembersCsv(), 'text/csv');
+        toast('表格已下载');
+      });
+    }
+
+    var jsonBtn = document.getElementById('jsonBtn');
+    if (jsonBtn) {
+      jsonBtn.addEventListener('click', function () {
+        download('慢岛会员备份-' + today() + '.json', Shop.exportMembersJson(), 'application/json');
+        toast('备份已下载，存好');
+      });
+    }
+
+    var importBtn = document.getElementById('importBtn');
+    var importFile = document.getElementById('importFile');
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', function () { importFile.click(); });
+      importFile.addEventListener('change', function () {
+        var file = importFile.files && importFile.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var res = Shop.importMembersJson(reader.result);
+          if (!res.ok) { toast(res.msg); return; }
+          toast('恢复完成：新增 ' + res.added + '，更新 ' + res.updated);
+          render();
+        };
+        reader.onerror = function () { toast('文件读不了，再试一次'); };
+        reader.readAsText(file);
+        importFile.value = '';
+      });
+    }
+
+    var lockBtn = document.getElementById('lockBtn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function () {
+        Shop.lockAdmin();
+        view.form = null;
+        render();
+      });
+    }
+
+    bindForm();
+  }
+
+  function doAction(act, id) {
+    var res;
+
+    if (act === 'activate' || act === 'renew') {
+      res = Shop.activateMemberById(id, cfgDays(), cfgPrice());
+      if (!res.ok) { toast(res.msg); return; }
+      toast(act === 'renew' ? '已续一年' : '已开通，到期 ' + res.member.expiresAtText);
+
+    } else if (act === 'freeze') {
+      var m1 = Shop.getMemberById(id);
+      if (m1 && m1.status === 'pending') {
+        res = Shop.removeMember(id);
+      } else {
+        res = Shop.freezeMember(id, true);
+      }
+      if (res && !res.ok) { toast(res.msg); return; }
+      toast('已停用');
+
+    } else if (act === 'unfreeze') {
+      res = Shop.freezeMember(id, false);
+      if (!res.ok) { toast(res.msg); return; }
+      toast('已恢复');
+
+    } else if (act === 'reject') {
+      res = Shop.removeMember(id);
+      if (!res.ok) { toast(res.msg); return; }
+      toast('已驳回');
+
+    } else if (act === 'edit') {
+      var m = Shop.getMemberById(id);
+      if (!m) { toast('没找到这位会员'); return; }
+      view.form = { id: m.id, phone: m.phone, name: m.name, note: m.note, days: 0 };
+      view.confirmDelete = '';
+      render();
+      return;
+
+    } else if (act === 'ask-delete') {
+      view.confirmDelete = id;
+      render();
+      return;
+
+    } else if (act === 'cancel-delete') {
+      view.confirmDelete = '';
+      render();
+      return;
+
+    } else if (act === 'delete') {
+      res = Shop.removeMember(id);
+      view.confirmDelete = '';
+      if (!res.ok) { toast(res.msg); return; }
+      toast('已删除');
+    }
+
+    render();
+  }
+
+  /* ---------- 启动 ---------- */
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  render();
+})();
+</script>
+</body>
+</html>
