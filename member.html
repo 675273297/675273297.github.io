@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://mandao.life/member.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles/global.css">
-<link rel="stylesheet" href="styles/shop.css">
+<link rel="stylesheet" href="styles/shop.css?v=3">
 </head>
 <body>
 
@@ -53,9 +53,9 @@
   </div>
 </footer>
 
-<script src="assets/shop-config.js"></script>
-<script src="assets/shop-core.js"></script>
-<script src="assets/shop-pay.js"></script>
+<script src="assets/shop-config.js?v=3"></script>
+<script src="assets/shop-core.js?v=3"></script>
+<script src="assets/shop-pay.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -117,6 +117,7 @@
 
     return '<div class="member-card' + cls + '">' +
       '<div class="member-card-label">' + esc(label) + '</div>' +
+      (m.cardNo ? '<div class="member-card-no">' + esc(m.cardNo) + '</div>' : '') +
       '<h2 class="member-card-name">' + esc(name) + '</h2>' +
       '<div class="member-card-slogan">慢岛生活 · 一座不赶时间的岛</div>' +
       meta +
@@ -205,8 +206,6 @@
 
   function renderJoin(m) {
     var cfg = Shop.memberCfg();
-    var p = CFG.pay || {};
-
     var expired = m.status === 'expired';
 
     elApp.innerHTML =
@@ -214,20 +213,17 @@
 
       '<section class="sd-card">' +
         '<h2 class="sd-card-title">' + (expired ? '续一年' : '加入慢岛') + '</h2>' +
-        '<p style="font-size:13.5px;color:var(--ink-soft);line-height:1.9;margin:0 0 20px">' +
-          '会员按年计费，' + cfg.price + ' 元一年，从店家确认到账那天算起 ' + cfg.days + ' 天。<br>' +
-          '这笔钱是会员费，不能抵扣消费。' +
-        '</p>' +
-        window.MandaoPay.blockHtml(String(cfg.price)) +
-        '<div class="sd-field">' +
-          '<label class="sd-label" for="proof">付款单号</label>' +
-          '<input class="sd-input" id="proof" type="text" autocomplete="off" ' +
-            'maxlength="' + (p.proofMax || 40) + '" placeholder="微信/支付宝账单里的交易单号">' +
-          '<p class="sd-hint">付完款把单号填进来，店家核对到账后为你开通。' +
-            '付款和确认可能不在同一时刻，开通后会在这里显示。</p>' +
+        '<div class="join-box">' +
+          '<div class="join-price"><span>¥</span>' + cfg.price + '<em> / 年</em></div>' +
+          '<p class="join-desc">从店家确认到账那天算起 ' + cfg.days + ' 天。<br>' +
+            '这笔钱是会员费，不能抵扣消费。</p>' +
         '</div>' +
-        '<button class="submit-btn" type="button" id="applyBtn" style="display:block;width:100%">' +
-          '我已付好，提交单号</button>' +
+        '<button class="submit-btn" type="button" id="payBtn" ' +
+          'style="display:block;width:100%;margin-top:20px">' +
+          '立即付款 · ¥' + cfg.price + '</button>' +
+        '<p class="sd-hint" style="text-align:center;margin-top:12px;line-height:1.9">' +
+          '点开后选微信或支付宝，长按二维码就能识别，<br>' +
+          '手机上还能直接跳进 App 付款。付完顺手把交易单号填进去。</p>' +
       '</section>' +
 
       perksHtml() +
@@ -235,28 +231,23 @@
       '<p class="sd-hint" style="text-align:center;margin-top:26px">' +
         '<button class="admin-logout" type="button" id="logoutBtn">不是我，换个手机号</button></p>';
 
-    window.MandaoPay.bind(elApp);
-
-    var btn = document.getElementById('applyBtn');
-    btn.addEventListener('click', function () {
-      if (sending) return;
-      var input = document.getElementById('proof');
-      sending = true;
-      btn.disabled = true;
-      btn.textContent = '提交中…';
-
-      var res = Shop.applyMember(input ? input.value : '');
-      sending = false;
-
-      if (!res.ok) {
-        btn.disabled = false;
-        btn.textContent = '我已付好，提交单号';
-        toast(res.msg);
-        return;
-      }
-      toast('已提交，等店家确认');
-      render();
-    });
+    var btn = document.getElementById('payBtn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        window.MandaoPay.open({
+          title: '开通会员',
+          subtitle: '慢岛生活 · 年会费',
+          amountText: String(cfg.price),
+          onSubmitProof: function (code) {
+            return Shop.applyMember(code);
+          },
+          onDone: function () {
+            toast('已提交，等店家确认');
+            render();
+          }
+        });
+      });
+    }
 
     var logout = document.getElementById('logoutBtn');
     if (logout) {
@@ -303,6 +294,7 @@
       cardHtml(m) +
       '<section class="sd-card">' +
         '<h2 class="sd-card-title">你的会员</h2>' +
+        '<div class="kv-row"><span class="k">卡号</span><span class="v">' + esc(m.cardNo || '—') + '</span></div>' +
         '<div class="kv-row"><span class="k">手机号</span><span class="v">' + esc(m.phone) + '</span></div>' +
         '<div class="kv-row"><span class="k">开通日期</span><span class="v">' + fmtDate(m.activatedAt) + '</span></div>' +
         '<div class="kv-row"><span class="k">有效期至</span><span class="v">' + esc(m.expiresAtText) + '</span></div>' +
