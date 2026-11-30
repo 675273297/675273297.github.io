@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#faf7f2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles/global.css">
-<link rel="stylesheet" href="styles/shop.css">
+<link rel="stylesheet" href="styles/shop.css?v=3">
 </head>
 <body>
 
@@ -48,13 +48,14 @@
       <a href="member.html">会员</a>
       <a href="menu-admin.html">菜单管理</a>
       <a href="manual.html">使用手册</a>
+      <a href="members.html">会员管理</a>
     </nav>
   </div>
 </footer>
 
-<script src="assets/shop-config.js"></script>
-<script src="assets/shop-core.js"></script>
-<script src="assets/shop-pay.js"></script>
+<script src="assets/shop-config.js?v=3"></script>
+<script src="assets/shop-core.js?v=3"></script>
+<script src="assets/shop-pay.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -65,10 +66,13 @@
   var elToast = document.getElementById('toast');
   var toastTimer = null;
 
+  var query = new URLSearchParams(window.location.search);
+
   var view = {
-    id: new URLSearchParams(window.location.search).get('id') || '',
+    id: query.get('id') || '',
     tab: 'mine',
     filter: 'all',
+    autoPay: query.get('pay') === '1',
     sending: false
   };
 
@@ -97,22 +101,20 @@
     return Shop.memberCfg();
   }
 
-  /* ---------- 收款码区块 ---------- */
-  function payBlockHtml(amountText) {
-    return window.MandaoPay.blockHtml(amountText);
-  }
-
-  function proofFormHtml(placeholder, btnText) {
-    return '<div class="sd-field">' +
-        '<label class="sd-label" for="proof">付款单号</label>' +
-        '<input class="sd-input" id="proof" type="text" autocomplete="off" ' +
-          'maxlength="' + ((CFG.pay && CFG.pay.proofMax) || 40) + '" ' +
-          'placeholder="' + esc(placeholder) + '">' +
-        '<p class="sd-hint">在微信或支付宝的账单详情里能找到「交易单号」，最长 40 位。' +
-          '我们核对到账后会立刻开始准备。</p>' +
-      '</div>' +
-      '<button class="submit-btn" type="button" id="proofBtn" style="display:block;width:100%;margin-top:6px">' +
-        esc(btnText) + '</button>';
+  /* ---------- 付款弹层 ---------- */
+  function openPaySheet(order) {
+    window.MandaoPay.open({
+      title: '付款',
+      subtitle: '慢岛 · 订单 ' + order.orderNo,
+      amountText: order.totalText,
+      onSubmitProof: function (code) {
+        return Shop.claimPaid(order._id, code);
+      },
+      onDone: function () {
+        toast('已提交，等店家确认');
+        render();
+      }
+    });
   }
 
   /* ============================================================
@@ -153,12 +155,17 @@
       heroExtra +
     '</section>';
 
-    // 待支付：收款 + 填单号
+    // 待支付：一个按钮直接弹出付款层
     if (order.status === 'unpaid') {
       html += '<section class="sd-card">' +
-        '<h2 class="sd-card-title">付款</h2>' +
-        payBlockHtml(order.totalText) +
-        proofFormHtml('粘贴或输入付款单号', '我已经付好了') +
+        '<h2 class="sd-card-title">还没付款</h2>' +
+        '<div class="pay-cta">' +
+          '<div class="pay-cta-amount">¥' + esc(order.totalText) + '</div>' +
+          '<p class="pay-cta-desc">点一下付款，微信／支付宝都可以，<br>' +
+            '长按二维码识别，手机上还能直接跳进 App。</p>' +
+          '<button class="submit-btn" type="button" id="payBtn" ' +
+            'style="display:block;width:100%">立即付款 · ¥' + esc(order.totalText) + '</button>' +
+        '</div>' +
       '</section>';
     }
 
@@ -230,7 +237,6 @@
     html += '<div class="order-card-actions" style="margin-top:20px;justify-content:center">' + actions + '</div>';
 
     elApp.innerHTML = html;
-    window.MandaoPay.bind(elApp);
     bindDetail(order);
   }
 
@@ -252,28 +258,18 @@
       });
     }
 
-    var proofBtn = document.getElementById('proofBtn');
-    if (proofBtn) {
-      proofBtn.addEventListener('click', function () {
-        if (view.sending) return;
-        var input = document.getElementById('proof');
-        var val = input ? input.value : '';
-        view.sending = true;
-        proofBtn.disabled = true;
-        proofBtn.textContent = '提交中…';
-
-        var res = Shop.claimPaid(order._id, val);
-        view.sending = false;
-
-        if (!res.ok) {
-          proofBtn.disabled = false;
-          proofBtn.textContent = '我已经付好了';
-          toast(res.msg);
-          return;
-        }
-        toast('已提交，等店家确认');
-        render();
+    var payBtn = document.getElementById('payBtn');
+    if (payBtn) {
+      payBtn.addEventListener('click', function () {
+        openPaySheet(order);
       });
+    }
+
+    // 从购物车提交完跳过来时带着 ?pay=1，直接把付款层弹出来
+    if (order.status === 'unpaid' && view.autoPay) {
+      view.autoPay = false;
+      history.replaceState(null, '', 'orders.html?id=' + encodeURIComponent(order._id));
+      setTimeout(function () { openPaySheet(order); }, 260);
     }
   }
 
@@ -334,12 +330,10 @@
   }
 
   function pendingBadge() {
-    var m = Shop.getMember();
-    var n = 0;
+    var n = Shop.memberStats().pending;
     Shop.listOrders('active').forEach(function (o) {
       if (o.waitingConfirm) n += 1;
     });
-    if (m.status === 'pending') n += 1;
     return n;
   }
 
@@ -458,26 +452,23 @@
       }).join('');
     });
 
-    // 会员申请
-    var m = Shop.getMember();
-    if (m.status === 'pending') {
-      html += '<h2 class="sd-card-title" style="border:0;margin:28px 0 8px">会员开通申请</h2>' +
-        '<article class="order-card">' +
-          '<div class="order-card-top">' +
-            '<span class="order-card-no">' + esc(m.phone) + '</span>' +
-            '<span class="order-state st-claimed">待确认</span>' +
-          '</div>' +
-          '<div class="order-card-items">年费 ¥' + memberCfg().price + ' · ' + memberCfg().days + ' 天</div>' +
-          '<div class="kv-row"><span class="k">付款单号</span>' +
-            '<span class="v"><span class="proof-badge">' + esc(m.proof) + '</span></span></div>' +
-          '<div class="order-card-foot">' +
-            '<span class="order-card-actions">' +
-              '<button class="mini-btn" type="button" data-admin="memberReject">驳回</button>' +
-              '<button class="mini-btn is-main" type="button" data-admin="memberOk">已到账，开通会员</button>' +
-            '</span>' +
-          '</div>' +
-        '</article>';
-    }
+    // 会员这一块挪到独立的会员管理页了
+    var ms = Shop.memberStats();
+    html += '<h2 class="sd-card-title" style="border:0;margin:28px 0 8px">会员</h2>' +
+      '<article class="order-card">' +
+        '<div class="order-card-top">' +
+          '<span class="order-card-no">共 ' + ms.total + ' 位会员</span>' +
+          (ms.pending
+            ? '<span class="order-state st-claimed">' + ms.pending + ' 位待确认</span>'
+            : '<span class="order-state st-done">' + ms.active + ' 位生效中</span>') +
+        '</div>' +
+        '<div class="order-card-items">开通、续费、停用、导出名单都在会员管理页。</div>' +
+        '<div class="order-card-foot">' +
+          '<span class="order-card-actions">' +
+            '<a class="mini-btn is-main" href="members.html">去会员管理</a>' +
+          '</span>' +
+        '</div>' +
+      '</article>';
 
     html += '<p class="sd-hint" style="margin-top:30px;text-align:center">' +
       '<button class="admin-logout" type="button" id="lockBtn">退出店家模式</button></p>';
@@ -545,10 +536,6 @@
           res = Shop.setStatus(id, 'cancelled', 'admin');
         } else if (act === 'accepted' || act === 'ready' || act === 'done') {
           res = Shop.setStatus(id, act, 'admin');
-        } else if (act === 'memberOk') {
-          res = Shop.activateMember();
-        } else if (act === 'memberReject') {
-          res = Shop.rejectMember();
         }
 
         if (res && !res.ok) { toast(res.msg); return; }
