@@ -1035,56 +1035,168 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 收款码区块 ---------- */
+/* ---------- 付款弹层 ---------- */
 
-.pay-block {
-  text-align: center;
-  padding: clamp(22px, 4vw, 32px);
-  background: var(--bg-warm);
-  border-radius: var(--radius);
-  margin-bottom: 20px;
+.paysheet-host {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
 }
 
-.pay-qr {
-  display: block;
-  width: min(220px, 62vw);
-  height: auto;
-  margin: 0 auto;
-  border-radius: var(--radius-sm);
-  background: #fff;
-  padding: 10px;
-  box-shadow: 0 4px 18px rgba(120, 100, 80, 0.12);
+.paysheet-mask {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(38, 33, 27, 0.46);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  pointer-events: auto;
 }
 
-.pay-qr-empty {
-  width: min(220px, 62vw);
-  height: min(220px, 62vw);
-  margin: 0 auto;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-sm);
-  display: grid;
-  place-items: center;
-  color: var(--ink-faint);
-  font-size: 12.5px;
-  line-height: 1.8;
-  padding: 20px;
+.paysheet-mask.is-on { opacity: 1; }
+
+.paysheet {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 92vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: var(--card);
+  border-radius: 20px 20px 0 0;
+  padding: 24px 22px calc(22px + env(safe-area-inset-bottom));
+  box-shadow: 0 -12px 44px rgba(60, 48, 36, 0.24);
+  transform: translateY(22px);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.2s ease;
+  outline: none;
 }
 
-/* 支付方式切换：微信 / 支付宝 */
-.pay-methods {
+.paysheet-mask.is-on .paysheet {
+  transform: none;
+  opacity: 1;
+}
+
+.paysheet *,
+.paysheet *::before,
+.paysheet *::after { box-sizing: border-box; }
+
+.paysheet [hidden] { display: none !important; }
+
+html.is-paysheet-open,
+html.is-paysheet-open body { overflow: hidden; }
+
+.paysheet-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-faint);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.paysheet-x:hover {
+  background: var(--bg-warm);
+  color: var(--ink);
+}
+
+.paysheet-head {
+  text-align: center;
+  padding-right: 28px;
+  padding-left: 28px;
+}
+
+.paysheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+.paysheet-sub {
+  margin: 6px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+
+/* 金额 */
+.paysheet-amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  margin: 12px 0 12px;
+  position: relative;
+}
+
+.paysheet-cur {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  color: var(--clay);
+  opacity: 0.85;
+}
+
+.paysheet-num {
+  font-family: var(--font-serif);
+  font-size: 42px;
+  line-height: 1.1;
+  color: var(--clay);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.paysheet-copy {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+  white-space: nowrap;
+}
+
+.paysheet-copy:hover {
+  border-color: var(--clay);
+  color: var(--clay);
+}
+
+/* 支付方式切换 */
+.paysheet-tabs {
   display: flex;
   width: max-content;
   max-width: 100%;
   gap: 5px;
   padding: 4px;
-  margin: 0 auto 20px;
-  background: var(--card);
-  border: 1px solid var(--line);
+  margin: 0 auto 16px;
+  background: var(--bg-warm);
   border-radius: 999px;
 }
 
-.pay-method {
+.paysheet-tab {
   border: 0;
   background: none;
   padding: 7px 20px;
@@ -1098,58 +1210,263 @@
   white-space: nowrap;
 }
 
-.pay-method:hover { color: var(--ink); }
+.paysheet-tab:hover { color: var(--ink); }
 
-.pay-method.is-on {
+.paysheet-tab.is-on {
   background: var(--moss);
   color: #fff;
 }
 
-.pay-methods.is-single .pay-method { cursor: default; }
+/* 二维码：尺寸要够大，长按识别才准 */
+.paysheet-qrbox {
+  text-align: center;
+  padding: 14px 0 2px;
+  background: var(--bg-warm);
+  border-radius: var(--radius);
+}
 
-.pay-payee {
-  margin: 10px 0 0;
-  min-height: 1em;
+.paysheet-qr {
+  display: block;
+  width: min(244px, 62vw);
+  height: auto;
+  margin: 0 auto;
+  padding: 8px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px rgba(120, 100, 80, 0.1);
+  /* 别拦长按：微信要靠长按识别 */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.paysheet-qrhint {
+  margin: 12px 0 0;
   font-size: 12px;
-  letter-spacing: 0.04em;
-  color: var(--ink-faint);
-}
-
-/* 手机上扫不了自己屏幕，给一条保存图片的引导；桌面端不需要 */
-.pay-mobile-tip {
-  display: none;
-  margin: 14px auto 0;
-  max-width: 24em;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-  font-size: 11.5px;
-  line-height: 1.75;
-  color: var(--ink-faint);
-}
-
-@media (max-width: 720px) {
-  .pay-mobile-tip { display: block; }
-}
-
-.pay-amount {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  color: var(--clay);
-  margin: 18px 0 4px;
-  font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  line-height: 1.7;
 }
 
-.pay-caption {
-  font-size: 12px;
-  color: var(--ink-faint);
-  line-height: 1.8;
-  margin: 8px 0 0;
+/* 直接跳 App */
+.paysheet-app {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--moss);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--moss-deep);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
-.pay-caption strong {
+.paysheet-app:hover {
+  background: var(--moss);
+  color: #fff;
+}
+
+.paysheet-apptip {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.7;
   color: var(--clay);
-  font-weight: 600;
+}
+
+/* 填单号 */
+.paysheet-proof {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.paysheet-label {
+  display: block;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  margin-bottom: 9px;
+}
+
+.paysheet-proofrow {
+  display: flex;
+  gap: 8px;
+}
+
+.paysheet-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.18s ease;
+}
+
+.paysheet-input:focus {
+  outline: none;
+  border-color: var(--moss);
+}
+
+.paysheet-input::placeholder { color: var(--ink-faint); }
+
+.paysheet-submit {
+  flex: 0 0 auto;
+  min-width: 78px;
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--moss);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.paysheet-submit:hover { background: var(--moss-deep); }
+
+.paysheet-submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.paysheet-proofhint {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--ink-faint);
+}
+
+.paysheet-foot {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--ink-faint);
+}
+
+.paysheet-empty {
+  padding: 40px 10px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 2;
+  color: var(--ink-soft);
+}
+
+.paysheet-empty span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+/* 弹层里的小提示 */
+.paysheet-toast {
+  position: sticky;
+  bottom: 0;
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.paysheet-toast.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+/* 桌面端：居中而不是贴底 */
+@media (min-width: 760px) {
+  .paysheet-mask { align-items: center; padding: 24px; }
+  .paysheet {
+    border-radius: 20px;
+    padding: 26px 26px 22px;
+    max-height: 88vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paysheet-mask,
+  .paysheet,
+  .paysheet-toast { transition: none; }
+}
+
+/* 待付款行动区 */
+.pay-cta {
+  text-align: center;
+  padding: 10px 0 2px;
+}
+
+.pay-cta-amount {
+  font-family: var(--font-serif);
+  font-size: 38px;
+  line-height: 1.15;
+  color: var(--clay);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-cta-desc {
+  margin: 10px 0 20px;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--ink-soft);
+}
+
+/* 会员开通价 */
+.join-box {
+  text-align: center;
+  padding: 24px 0 6px;
+  background: var(--bg-warm);
+  border-radius: var(--radius);
+}
+
+.join-price {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 1.1;
+  color: var(--clay);
+  font-variant-numeric: tabular-nums;
+}
+
+.join-price span {
+  font-size: 19px;
+  opacity: 0.85;
+  margin-right: 2px;
+}
+
+.join-price em {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.join-desc {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--ink-soft);
 }
 
 /* ---------- 会员卡 ---------- */
@@ -1188,6 +1505,16 @@
 .member-card.is-none::after { border-color: rgba(198, 123, 78, 0.18); }
 .member-card.is-none .member-card-name { color: var(--ink); }
 .member-card.is-none .member-card-meta { border-top-color: var(--line); }
+
+.member-card-no {
+  position: absolute;
+  top: clamp(24px, 4vw, 36px);
+  right: clamp(24px, 4vw, 36px);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  opacity: 0.62;
+  font-variant-numeric: tabular-nums;
+}
 
 .member-card-label {
   font-size: 11px;
@@ -1690,4 +2017,251 @@
   .cartbar { width: calc(100vw - 28px); padding-left: 16px; }
   .cartbar-go { padding: 0 20px; font-size: 13px; }
   .sd-tabs { gap: 18px; }
+}
+
+/* ---------- 会员管理台 ---------- */
+
+.mem-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.mem-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.mem-sub {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+
+.mem-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.mem-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 8px;
+  background: var(--bg-warm);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+
+.mem-stat span:last-child {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.mem-stat-num {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem-stat.is-good .mem-stat-num { color: var(--moss); }
+.mem-stat.is-warn { background: #fbf1e7; border-color: #f0dcc8; }
+.mem-stat.is-warn .mem-stat-num { color: var(--clay); }
+
+/* 工具条 */
+.mem-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.mem-search {
+  flex: 1;
+  min-width: 180px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.mem-search:focus {
+  outline: none;
+  border-color: var(--moss);
+}
+
+.mem-search::placeholder { color: var(--ink-faint); }
+
+.mem-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mem-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+/* 名单 */
+.mem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mem-row {
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.18s ease;
+}
+
+.mem-row.is-pending {
+  border-color: var(--clay-soft);
+  background: #fdfaf6;
+}
+
+.mem-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mem-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mem-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mem-card-no {
+  flex: 0 0 auto;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem-badge {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-warm);
+  color: var(--ink-soft);
+}
+
+.mem-badge.is-active { background: #eaf0e6; color: var(--moss-deep); }
+.mem-badge.is-pending { background: #fbeade; color: var(--clay); }
+.mem-badge.is-expired { background: var(--bg-warm); color: var(--ink-faint); }
+.mem-badge.is-frozen { background: #eee9e2; color: var(--ink-faint); }
+
+.mem-phone {
+  margin-top: 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.mem-meta strong {
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem-meta .is-warn,
+.mem-meta .is-warn strong { color: var(--clay); }
+
+.mem-meta code {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-warm);
+}
+
+.mem-note {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.mem-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.mini-btn.is-danger {
+  border-color: var(--clay);
+  color: var(--clay);
+  background: #fdf4ee;
+}
+
+/* 表单 */
+.mem-form { margin-bottom: 20px; }
+
+.mem-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+@media (max-width: 640px) {
+  .mem-stats { grid-template-columns: repeat(2, 1fr); }
+  .mem-title { font-size: 22px; }
+  .mem-head { align-items: flex-start; }
+  .mem-add { width: 100% !important; }
+  .mem-row { padding: 14px 14px; }
 }
