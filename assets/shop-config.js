@@ -69,9 +69,8 @@ window.MANDAO_SHOP_CONFIG = {
         // 微信收款码里的 wxp:// 串。手机浏览器（微信外）能直接拉起微信付款。
         link: 'wxp://f2f02vSvF0fAoXi9tVhhjg6CES5GD2d2wS6oQR26ffdL-CEovMPp7oi9ec5H7VIMQRFC',
 
-        // 固定金额码：金额 → 码图。没有就留空，一切照旧。
-        // 例：{ '100': 'assets/pay-wechat-100.png' }
-        qrByAmount: {},
+        // 固定金额码：金额 → 码图。会员年费 100 用的是这张，金额刚好对上就换过来。
+        qrByAmount: { '100': 'assets/pay-wechat-100.png' },
 
         // 固定金额码自己的 wxp:// 串，一样是「金额 → 链接」，留空即可。
         linkByAmount: {}
@@ -85,7 +84,7 @@ window.MANDAO_SHOP_CONFIG = {
         // 支付宝收款码里的链接。点一下就能跳进支付宝付款页。
         link: 'https://qr.alipay.com/fkx10720p51rkajcy8jd1a3',
 
-        qrByAmount: {},
+        qrByAmount: { '100': 'assets/pay-alipay-100.png' },
         linkByAmount: {}
       }
     ],
