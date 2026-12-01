@@ -29,6 +29,7 @@
       <a href="index.html">首页</a>
       <a href="order.html">点单</a>
       <a href="explore.html">探索</a>
+      <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
     </nav>
@@ -56,11 +57,11 @@
         <a href="#daily">三、接一单的完整流程</a>
         <a href="#menu">四、改菜单</a>
         <a href="#member">五、会员</a>
-        <a href="#config">六、配置项</a>
-        <a href="#data">七、数据存在哪</a>
-        <a href="#files">八、文件结构</a>
-        <a href="#limits">九、已知限制</a>
-        <a href="#changelog">十、变更记录</a>
+        <a href="#divination">六、占卜</a>
+        <a href="#data">八、数据存在哪</a>
+        <a href="#files">九、文件结构</a>
+        <a href="#limits">十、已知限制</a>
+        <a href="#changelog">十一、变更记录</a>
       </nav>
 
       <div class="doc-body">
@@ -122,6 +123,24 @@
                 <td><code>explore.html</code></td>
                 <td>世界地图、各地门户、AI 入口</td>
                 <td>所有人</td>
+              </tr>
+              <tr>
+                <td><a href="divination.html">占卜</a></td>
+                <td><code>divination.html</code></td>
+                <td>占卜入口：周易、塔罗两栏，加上你自己的占卜记录</td>
+                <td>所有人</td>
+              </tr>
+              <tr>
+                <td><a href="zhouyi.html">周易摇卦</a></td>
+                <td><code>zhouyi.html</code></td>
+                <td>三枚铜钱摇六次，出本卦与变卦；游客能摇，完整解读要会员</td>
+                <td>所有人 / 会员</td>
+              </tr>
+              <tr>
+                <td><a href="tarot.html">塔罗抽牌</a></td>
+                <td><code>tarot.html</code></td>
+                <td>七十八张牌，牌阵抽牌（正在做）</td>
+                <td>所有人 / 会员</td>
               </tr>
               <tr>
                 <td><a href="about.html">关于</a></td>
@@ -328,8 +347,63 @@
         </section>
 
         <!-- ================= 6 ================= -->
+        <section class="doc-sec" id="divination">
+          <h2>六、占卜</h2>
+
+          <p>导航上多了一栏 <a href="divination.html">占卜</a>，里面放两个东西：
+             <a href="zhouyi.html">周易摇卦</a> 和 <a href="tarot.html">塔罗抽牌</a>。</p>
+
+          <h3>谁能玩</h3>
+          <table>
+            <thead><tr><th>身份</th><th>能看到什么</th></tr></thead>
+            <tbody>
+              <tr><td>游客（没登录）</td>
+                  <td>能进页面、能摇卦、能抽牌，看得到卦名、吉凶、卦辞原文；<strong>白话解读和变卦被锁住</strong>，下面显示「看看会员」</td></tr>
+              <tr><td>登录了但没开卡</td>
+                  <td>同上</td></tr>
+              <tr><td>会员（有效期内）</td>
+                  <td>全开：白话、宜忌、变卦、动爻详解</td></tr>
+            </tbody>
+          </table>
+
+          <p>判定用的是 <code>MandaoShop.getMember().active</code>，跟会员页是同一个来源。
+             接上 Supabase 之后这一处不用改，换的是底下那层数据。</p>
+
+          <h3>周易怎么摇</h3>
+          <p>三枚铜钱摇六次。正面记三、背面记二，三枚加起来：</p>
+          <table>
+            <thead><tr><th>点数</th><th>名称</th><th>阴阳</th><th>动不动</th></tr></thead>
+            <tbody>
+              <tr><td>6</td><td>老阴</td><td>阴</td><td>动，变阳</td></tr>
+              <tr><td>7</td><td>少阳</td><td>阳</td><td>静</td></tr>
+              <tr><td>8</td><td>少阴</td><td>阴</td><td>静</td></tr>
+              <tr><td>9</td><td>老阳</td><td>阳</td><td>动，变阴</td></tr>
+            </tbody>
+          </table>
+          <p>六爻从下往上排。有动爻才会出「变卦」，变卦是事情往哪儿走；没有动爻就只有本卦，说明局面暂时定住了。</p>
+
+          <h3>数据从哪来</h3>
+          <p><code>assets/zhouyi-data.js</code> 是生成的，<strong>别手改</strong>：</p>
+          <ul>
+            <li>卦辞、彖传、大象、爻辞、小象 —— 古典原文，公有领域，取自 <code>freizl/yijing</code>（MIT）</li>
+            <li>白话、宜忌、关键词 —— 慢岛自己写的，在 <code>.private/authored/zhouyi-plain-a.json</code>（1–32 卦）和 <code>-b.json</code>（33–64 卦）</li>
+          </ul>
+          <p>改完白话，跑 <code>node tools/build-zhouyi.mjs</code> 重新生成一次。</p>
+
+          <h3>占卜记录</h3>
+          <p>每摇一卦都会记一条，存在浏览器的 <code>mandao_divine_v1</code> 里，占卜首页能看到最近六条。
+             记录里有：谁（手机号）、问的什么、本卦变卦、动爻。
+             接上 Supabase 之后这块会写进 <code>divinations</code> 表，你就能看到会员都占了些啥。</p>
+
+          <div class="doc-note is-plain">
+            占卜记录现在只在各自的浏览器里，你这边看不到别人的。要汇总到后台，
+            得等会员那块一起接上云端。
+          </div>
+        </section>
+
+        <!-- ================= 7 ================= -->
         <section class="doc-sec" id="config">
-          <h2>六、配置项</h2>
+          <h2>七、配置项</h2>
 
           <p>需要改的东西几乎都在 <code>assets/shop-config.js</code> 这一个文件里。改完发布、刷新页面就生效。</p>
 
@@ -448,7 +522,7 @@
 
         <!-- ================= 7 ================= -->
         <section class="doc-sec" id="data">
-          <h2>七、数据存在哪</h2>
+          <h2>八、数据存在哪</h2>
 
           <p>单机模式下，所有数据存在浏览器的 localStorage 里。名字都带前缀 <code>mandao_</code>。</p>
 
@@ -481,7 +555,7 @@
 
         <!-- ================= 8 ================= -->
         <section class="doc-sec" id="files">
-          <h2>八、文件结构</h2>
+          <h2>九、文件结构</h2>
 
           <table>
             <thead>
@@ -492,6 +566,12 @@
               <tr><td><code>assets/shop-core.js</code></td><td>数据层：菜单、购物车、订单、取餐号、会员名单、状态机。里面也有初始菜单 <code>SEED_GOODS</code></td></tr>
               <tr><td><code>assets/shop-pay.js</code></td><td>付款弹层：手机一键跳 App、二维码长按识别、固定金额码、填单号</td></tr>
               <tr><td><code>members.html</code></td><td>会员管理台（店家）</td></tr>
+              <tr><td><code>divination.html</code></td><td>占卜入口：两栏 + 最近记录</td></tr>
+              <tr><td><code>zhouyi.html</code></td><td>周易摇卦</td></tr>
+              <tr><td><code>tarot.html</code></td><td>塔罗抽牌（牌义在写）</td></tr>
+              <tr><td><code>assets/divination.js</code></td><td>占卜公共部分：会员判定、记录读写</td></tr>
+              <tr><td><code>assets/zhouyi-data.js</code></td><td>六十四卦数据，由 <code>tools/build-zhouyi.mjs</code> 生成，别手改</td></tr>
+              <tr><td><code>styles/divination.css</code></td><td>占卜三个页面的样式</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
               <tr><td><code>styles/global.css</code></td><td>全站设计变量（颜色、字体、留白）</td></tr>
               <tr><td><code>assets/pay-wechat.png</code></td><td>微信收款码（480×480）</td></tr>
@@ -507,7 +587,7 @@
 
         <!-- ================= 9 ================= -->
         <section class="doc-sec" id="limits">
-          <h2>九、已知限制</h2>
+          <h2>十、已知限制</h2>
 
           <table>
             <thead>
@@ -570,9 +650,16 @@
 
         <!-- ================= 10 ================= -->
         <section class="doc-sec" id="changelog">
-          <h2>十、变更记录</h2>
+          <h2>十一、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-01</span>
+              <span class="t">新增<a href="divination.html">占卜</a>模块：<a href="zhouyi.html">周易摇卦</a>
+                （三枚铜钱摇六次，本卦加变卦，六十四卦全套原文配自家白话）；
+                <a href="tarot.html">塔罗</a>先放了说明页，牌义在写。
+                游客能摇，完整解读是会员的。每卦都留了记录。</span>
+            </li>
             <li>
               <span class="d">2026-12-01</span>
               <span class="t">付款面板分场景：<strong>手机上</strong>直接给「微信支付」「支付宝」
