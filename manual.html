@@ -139,7 +139,7 @@
               <tr>
                 <td><a href="tarot.html">塔罗抽牌</a></td>
                 <td><code>tarot.html</code></td>
-                <td>七十八张牌，牌阵抽牌（正在做）</td>
+                <td>七十八张牌：单张、三张、凯尔特十字</td>
                 <td>所有人 / 会员</td>
               </tr>
               <tr>
@@ -390,10 +390,32 @@
           </ul>
           <p>改完白话，跑 <code>node tools/build-zhouyi.mjs</code> 重新生成一次。</p>
 
+          <h3>塔罗怎么抽</h3>
+          <p>七十八张牌，三个牌阵：</p>
+          <table>
+            <thead><tr><th>牌阵</th><th>张数</th><th>位置</th></tr></thead>
+            <tbody>
+              <tr><td>单张</td><td>1</td><td>此刻</td></tr>
+              <tr><td>三张</td><td>3</td><td>过去 / 现在 / 未来</td></tr>
+              <tr><td>凯尔特十字</td><td>10</td><td>现状 / 阻碍 / 目标 / 根基 / 过去 / 近未来 / 自己 / 环境 / 希望与恐惧 / 结果</td></tr>
+            </tbody>
+          </table>
+          <p>洗牌是随机的，每张牌有 40% 概率是逆位。逆位的图会倒过来显示。
+             逆位不是「坏牌」，通常表示同一股劲往里收、或者还没使出来。</p>
+
+          <h3>塔罗数据从哪来</h3>
+          <ul>
+            <li>牌面：1909 年 Rider-Waite Smith 原版，<strong>公有领域</strong>（绘者 Pamela Colman Smith 1951 年去世，早已过期）。
+                从 Wikimedia Commons 取原图，压成宽 260、平均 40 KB，页面懒加载</li>
+            <li>牌义：<strong>慢岛自写</strong>，78 张 × 正位逆位 + 一句话建议，
+                在 <code>.private/authored/tarot-major.json</code>、<code>tarot-wands-cups.json</code>、<code>tarot-swords-pents.json</code></li>
+          </ul>
+          <p>改完牌义跑 <code>node tools/build-tarot.mjs</code>；换了新图跑 <code>node tools/build-tarot-images.mjs</code>。</p>
+
           <h3>占卜记录</h3>
-          <p>每摇一卦都会记一条，存在浏览器的 <code>mandao_divine_v1</code> 里，占卜首页能看到最近六条。
-             记录里有：谁（手机号）、问的什么、本卦变卦、动爻。
-             接上 Supabase 之后这块会写进 <code>divinations</code> 表，你就能看到会员都占了些啥。</p>
+          <p>每摇一卦、每抽一次牌都会记一条，存在浏览器的 <code>mandao_divine_v1</code> 里，占卜首页能看到最近六条。
+             登录了的话还会同时写进数据库的 <code>divinations</code> 表，<code>kind</code> 字段区分
+             <code>zhouyi</code> 和 <code>tarot</code>。</p>
 
           <h3 id="divcloud">占卜记录怎么进数据库</h3>
 
@@ -606,9 +628,11 @@
               <tr><td><code>zhouyi.html</code></td><td>周易摇卦</td></tr>
               <tr><td><code>login.html</code></td><td>手机号登录 / 注册（Supabase 账号）</td></tr>
               <tr><td><code>divinations.html</code></td><td>店家后台：会员占卜记录</td></tr>
-              <tr><td><code>tarot.html</code></td><td>塔罗抽牌（牌义在写）</td></tr>
+              <tr><td><code>tarot.html</code></td><td>塔罗抽牌：单张 / 三张 / 凯尔特十字</td></tr>
               <tr><td><code>assets/divination.js</code></td><td>占卜公共部分：会员判定、记录读写</td></tr>
               <tr><td><code>assets/zhouyi-data.js</code></td><td>六十四卦数据，由 <code>tools/build-zhouyi.mjs</code> 生成，别手改</td></tr>
+              <tr><td><code>assets/tarot-data.js</code></td><td>七十八张牌数据，由 <code>tools/build-tarot.mjs</code> 生成，别手改</td></tr>
+              <tr><td><code>assets/tarot/*.jpg</code></td><td>七十八张牌面，宽 260，平均 40 KB，懒加载</td></tr>
               <tr><td><code>styles/divination.css</code></td><td>占卜、登录、后台的样式</td></tr>
               <tr><td><code>assets/supabase-config.js</code></td><td>Supabase 地址和 publishable key（公开的，能见人）</td></tr>
               <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、读写占卜记录，无依赖</td></tr>
@@ -694,6 +718,12 @@
           <h2>十一、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-01</span>
+              <span class="t"><a href="tarot.html">塔罗</a>做完了：七十八张 Rider-Waite 原版牌面（公有领域），
+                三个牌阵（单张 / 三张 / 凯尔特十字），正逆位分开写，
+                中文牌义全部自写。抽牌同周易一样进 <code>divinations</code> 表。</span>
+            </li>
             <li>
               <span class="d">2026-12-01</span>
               <span class="t">接上后端：<a href="login.html">登录页</a>（手机号 + 密码，Supabase 账号）。
