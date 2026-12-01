@@ -171,9 +171,14 @@
             <li>点底部「去结算」</li>
             <li>选「到店自取」或「堂食」，堂食要填桌号，可写备注</li>
             <li>点「提交订单」，<strong>付款面板会自己弹出来</strong>（不用再找二维码了）</li>
-            <li>选微信或支付宝。手机上是「长按二维码 → 识别图中二维码」，
-                点下面那个按钮还能直接跳进微信/支付宝付款页</li>
-            <li><strong>金额要手动输</strong>（个人收款码塞不进金额），可以点「复制金额」</li>
+            <li><strong>手机上</strong>：面板里就两个大按钮，「微信支付」「支付宝」，点一下就
+                直接跳进对应 App 的付款页，不用扫码；跳不过去时下面有个「显示二维码
+                长按识别」的兜底</li>
+            <li><strong>在微信里打开</strong>：微信不让跳出去，所以直接显示二维码，
+                长按 → 识别图中二维码</li>
+            <li><strong>电脑上</strong>：直接显示二维码，手机扫</li>
+            <li><strong>金额要不要手动输</strong>，取决于你有没有配固定金额码（见下面
+                「金额已经填好」一节）。没配就点「复制金额」手动输</li>
             <li>付完在同一个面板里填付款单号（账单里的「交易单号」），点「提交」</li>
             <li>订单变成「待确认」，等你核对</li>
           </ol>
@@ -193,6 +198,31 @@
           </div>
 
           <p>「今日营收」只算<strong>你已经确认收款</strong>的单，待确认的不算，不会虚高。</p>
+
+          <h3 id="fixed-qr">金额已经填好：固定金额收款码</h3>
+
+          <p>默认的个人收款码是「静态码」，扫码的人得自己输金额。想要<strong>扫完金额
+             就已经填好</strong>，免费的办法是生成一张只收固定金额的码：</p>
+
+          <ol>
+            <li>微信：<code>我 → 服务 → 收付款 → 二维码收款 → 右上角「⋮」→ 设置金额</code>，
+                填 100，保存图片</li>
+            <li>支付宝：<code>收钱 → 右上角「设置金额」</code>，填 100，保存图片</li>
+            <li>把两张图放到 <code>assets/</code> 下，比如
+                <code>pay-wechat-100.png</code>、<code>pay-alipay-100.png</code></li>
+            <li>在 <code>assets/shop-config.js</code> 的对应收款方式里填进去：</li>
+          </ol>
+
+          <pre><code>qrByAmount: { '100': 'assets/pay-wechat-100.png' }</code></pre>
+
+          <p>之后只要金额刚好是 100（会员年费就是），页面自动换成这张码，提示变成
+             「金额已填好，扫完直接确认付款」，顾客不用再输金额。</p>
+
+          <div class="doc-note is-plain">
+            一张静态码只对应一个金额，价格改了要重新生成一张。所以这只适合会员年费这种
+            固定价；商品订单金额不固定，仍然要手输。想彻底解决（任意金额都是自动填好、
+            付款还能自动确认），需要开商家收款，那要营业执照——个体户就行，是免费注册的。
+          </div>
         </section>
 
         <!-- ================= 4 ================= -->
@@ -255,7 +285,8 @@
           <p><strong>方式 B：顾客自己在网站上申请</strong></p>
           <ol>
             <li>顾客打开 <a href="member.html">会员</a>，填手机号和称呼</li>
-            <li>点「立即付款」，选微信或支付宝，长按二维码识别付款（金额手动输 100）</li>
+            <li>点「立即付款」：手机上点「微信支付」或「支付宝」直接跳 App；电脑上/微信里
+                显示二维码长按识别。会员是固定价，配了固定金额码就<strong>不用再输 100</strong></li>
             <li>付完把交易单号填进去，提交——你那边就多一条「待确认」</li>
             <li>你打开 <a href="members.html">会员管理</a>，看到「待确认」名单和交易单号</li>
             <li>核对到账后点「到账了，开通一年」；不对就点「驳回」</li>
@@ -360,9 +391,20 @@
               <tr>
                 <td><code>pay.methods[].link</code></td>
                 <td>字符串</td>
-                <td>二维码里装的那串东西。填了之后手机上会多一个「直接打开微信/支付宝付款」的按钮。
-                    微信那项是 <code>wxp://…</code>，支付宝那项是 <code>https://qr.alipay.com/…</code>。
-                    不填也不影响用，只是少了这个快捷按钮</td>
+                <td>二维码里装的那串东西。手机浏览器（微信外）点付款时直接用它拉起 App，
+                    不用扫码。微信那项是 <code>wxp://…</code>，支付宝那项是
+                    <code>https://qr.alipay.com/…</code>。不填就没有一键跳 App</td>
+              </tr>
+              <tr>
+                <td><code>pay.methods[].qrByAmount</code></td>
+                <td>对象</td>
+                <td>固定金额码：<code>{ '100': 'assets/pay-wechat-100.png' }</code>。
+                    金额刚好匹配时换成这张码，顾客不用输金额。现在是空的</td>
+              </tr>
+              <tr>
+                <td><code>pay.methods[].linkByAmount</code></td>
+                <td>对象</td>
+                <td>固定金额码自己的跳转串，同样是「金额 → 链接」。现在是空的</td>
               </tr>
               <tr>
                 <td><code>pay.default</code></td>
@@ -448,7 +490,7 @@
             <tbody>
               <tr><td><code>assets/shop-config.js</code></td><td><strong>你唯一需要手动改的文件</strong>：店铺信息、收款码、会员价、口令</td></tr>
               <tr><td><code>assets/shop-core.js</code></td><td>数据层：菜单、购物车、订单、取餐号、会员名单、状态机。里面也有初始菜单 <code>SEED_GOODS</code></td></tr>
-              <tr><td><code>assets/shop-pay.js</code></td><td>付款弹层：二维码、长按识别提示、跳 App 按钮、填单号</td></tr>
+              <tr><td><code>assets/shop-pay.js</code></td><td>付款弹层：手机一键跳 App、二维码长按识别、固定金额码、填单号</td></tr>
               <tr><td><code>members.html</code></td><td>会员管理台（店家）</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
               <tr><td><code>styles/global.css</code></td><td>全站设计变量（颜色、字体、留白）</td></tr>
@@ -478,7 +520,8 @@
               <tr>
                 <td>付款要顾客手动输金额</td>
                 <td>个人收款码是静态码，带不了金额</td>
-                <td>开商家收款码，要营业执照</td>
+                <td>固定价的用「固定金额码」，见 <a href="#fixed-qr">金额已经填好</a>；
+                    任意金额自动填好要商家收款，需营业执照（个体户免费注册）</td>
               </tr>
               <tr>
                 <td>手机上扫不了自己的屏幕</td>
@@ -528,6 +571,14 @@
           <h2>十、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-01</span>
+              <span class="t">付款面板分场景：<strong>手机上</strong>直接给「微信支付」「支付宝」
+                两个大按钮，点一下跳进对应 App，不铺二维码；<strong>微信里</strong>跳不出去，
+                所以仍然显示二维码长按识别；<strong>电脑上</strong>显示二维码。同时支持
+                <a href="#fixed-qr">固定金额收款码</a>——金额刚好匹配时换用带金额的码，
+                顾客不用再手输。</span>
+            </li>
             <li>
               <span class="d">2026-11-30</span>
               <span class="t">付款改成一个弹出面板：提交订单后自动弹出来，二维码放大到能长按识别，
