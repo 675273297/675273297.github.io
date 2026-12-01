@@ -1278,6 +1278,72 @@ html.is-paysheet-open body { overflow: hidden; }
   color: var(--clay);
 }
 
+/* 手机一键付款：两个大按钮，点一下直接跳 App */
+.paysheet-quick {
+  display: grid;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.paysheet-qbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.paysheet-qbtn:hover,
+.paysheet-qbtn:active {
+  border-color: var(--moss);
+  background: var(--bg-warm);
+}
+
+.paysheet-qbtn-name {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.paysheet-qbtn-sub {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.paysheet-quicktip {
+  margin: 13px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.paysheet-link {
+  display: block;
+  margin: 14px auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--clay);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.paysheet-link:hover { color: var(--moss-deep); }
+
 /* 填单号 */
 .paysheet-proof {
   margin-top: 16px;
