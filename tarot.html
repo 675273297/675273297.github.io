@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>塔罗抽牌 · 慢岛生活</title>
-<meta name="description" content="七十八张 Rider-Waite 塔罗，单张、三张、凯尔特十字。">
+<meta name="description" content="七十八张 Rider-Waite 塔罗。单张看今天，三张看过往现在未来，凯尔特十字看一件大事。">
 <meta name="theme-color" content="#faf7f2">
 <link rel="canonical" href="https://mandao.life/tarot.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -37,27 +37,7 @@
 </header>
 
 <main>
-  <div class="wrap div-page">
-    <section class="div-hero">
-      <p class="div-kicker"><a href="divination.html">占卜</a> · 塔罗</p>
-      <h1>塔罗还在洗牌</h1>
-      <p class="div-lede">七十八张牌的画面已经备好，牌义在写。这一栏比周易费工夫，
-        先放着，写好一张上一张。</p>
-    </section>
-
-    <section class="div-card">
-      <p class="div-plain">现在能用的只有周易那一栏。塔罗这边准备的东西：</p>
-      <ul class="div-histlist" style="border-top:0">
-        <li><span class="div-hist-kind">牌面</span><span class="div-hist-main">1909 年 Rider-Waite 原版 78 张，公有领域</span></li>
-        <li><span class="div-hist-kind">牌阵</span><span class="div-hist-main">单张（今日）、三张（过去 / 现在 / 未来）、凯尔特十字</span></li>
-        <li><span class="div-hist-kind">牌义</span><span class="div-hist-main">中文，正位逆位分开写，慢岛自己写的</span></li>
-      </ul>
-      <div class="div-actions" style="margin-top:24px">
-        <a class="div-btn" href="zhouyi.html">先去摇一卦</a>
-        <a class="div-btn is-ghost" href="divination.html">回占卜</a>
-      </div>
-    </section>
-  </div>
+  <div class="wrap div-page" id="app"></div>
 </main>
 
 <footer class="site-footer">
@@ -73,6 +53,234 @@
   </div>
 </footer>
 
-<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script src="assets/shop-config.js?v=4"></script>
+<script src="assets/shop-core.js?v=4"></script>
+<script src="assets/supabase-config.js?v=1"></script>
+<script src="assets/backend.js?v=1"></script>
+<script src="assets/divination.js?v=2"></script>
+<script src="assets/tarot-data.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var D = window.MandaoDivine;
+  var CARDS = (window.MANDAO_TAROT || {}).cards || [];
+  var app = document.getElementById('app');
+
+  /* 牌阵 */
+  var SPREADS = {
+    one: {
+      id: 'one', name: '单张', count: 1,
+      desc: '看今天，或者看一件事的当下。',
+      positions: ['此刻']
+    },
+    three: {
+      id: 'three', name: '三张', count: 3,
+      desc: '过去 · 现在 · 未来。',
+      positions: ['过去', '现在', '未来']
+    },
+    cross: {
+      id: 'cross', name: '凯尔特十字', count: 10,
+      desc: '看一件大事的十个面。牌多，慢一点读。',
+      positions: ['现状', '阻碍', '目标', '根基', '过去', '近未来', '自己', '环境', '希望与恐惧', '结果']
+    }
+  };
+
+  var state = {
+    spread: 'three',
+    question: '',
+    drawn: null,
+    shuffling: false
+  };
+
+  /* ---------- 抽牌 ---------- */
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function draw() {
+    var sp = SPREADS[state.spread];
+    var deck = shuffle(CARDS.map(function (c) { return c.id; }));
+    var picked = deck.slice(0, sp.count).map(function (id, i) {
+      return {
+        card: CARDS[id],
+        pos: sp.positions[i] || ('第 ' + (i + 1) + ' 张'),
+        reversed: Math.random() < 0.4
+      };
+    });
+    return picked;
+  }
+
+  /* ---------- 渲染 ---------- */
+
+  function cardBack(cls) {
+    return '<div class="tarot-back' + (cls ? ' ' + cls : '') + '" aria-hidden="true">' +
+      '<span class="tarot-back-mark">✦</span></div>';
+  }
+
+  function renderIntro() {
+    var me = D.me();
+    var sp = SPREADS[state.spread];
+
+    var picks = Object.keys(SPREADS).map(function (k) {
+      var s = SPREADS[k];
+      return '<button class="tarot-spread' + (state.spread === k ? ' is-on' : '') +
+          '" type="button" data-spread="' + k + '">' +
+          '<b>' + s.name + '</b><span>' + s.count + ' 张</span>' +
+          '<em>' + s.desc + '</em>' +
+        '</button>';
+    }).join('');
+
+    var fan = '';
+    for (var i = 0; i < 7; i++) fan += cardBack('is-fanned');
+    fan = '<div class="tarot-fan' + (state.shuffling ? ' is-shuffling' : '') + '">' + fan + '</div>';
+
+    app.innerHTML =
+      '<section class="div-hero is-tight">' +
+        '<p class="div-kicker"><a href="divination.html">占卜</a> · 塔罗</p>' +
+        '<h1>抽一张牌</h1>' +
+        '<p class="div-lede">先把问题在心里放好——塔罗不看命运，它把你已经知道但还没承认的' +
+          '那部分，摊到桌面上给你看。</p>' +
+      '</section>' +
+
+      '<section class="div-card">' +
+        '<label class="div-label" for="q">想问什么（可以留空）</label>' +
+        '<input class="div-input" id="q" type="text" maxlength="60" ' +
+          'placeholder="比如：要不要接这份新工作" value="' + D.esc(state.question) + '">' +
+
+        '<p class="div-label" style="margin-top:24px">选牌阵</p>' +
+        '<div class="tarot-spreads">' + picks + '</div>' +
+
+        fan +
+
+        '<button class="div-btn is-wide" id="draw" type="button"' +
+          (state.shuffling ? ' disabled' : '') + '>' +
+          (state.shuffling ? '洗牌中…' : '洗牌，抽 ' + sp.count + ' 张') + '</button>' +
+
+        '<p class="div-hint">每张牌有正位和逆位。逆位不是「坏」，通常是把同一股劲往里收，' +
+          '或者还没使出来。七十八张牌每次随机洗，牌不会记住你上次抽了什么。</p>' +
+      '</section>' +
+
+      '<p class="div-footnote">' + (me.active ? '你是会员，抽完能看到完整牌义。' :
+        '游客也能抽、能看牌面；中文牌义是会员的。') + '</p>';
+
+    var input = document.getElementById('q');
+    input.addEventListener('input', function () { state.question = input.value; });
+
+    Array.prototype.forEach.call(app.querySelectorAll('[data-spread]'), function (b) {
+      b.addEventListener('click', function () {
+        if (state.shuffling) return;
+        state.spread = b.getAttribute('data-spread');
+        renderIntro();
+      });
+    });
+
+    document.getElementById('draw').addEventListener('click', onDraw);
+  }
+
+  function onDraw() {
+    if (state.shuffling) return;
+    state.shuffling = true;
+    renderIntro();
+
+    setTimeout(function () {
+      state.drawn = draw();
+      state.shuffling = false;
+
+      var sp = SPREADS[state.spread];
+      var names = state.drawn.map(function (d) {
+        return d.card.name + (d.reversed ? '（逆）' : '');
+      });
+
+      D.record({
+        kind: 'tarot',
+        question: state.question,
+        summary: sp.name + '：' + names.join('、'),
+        payload: {
+          spread: sp.id,
+          cards: state.drawn.map(function (d) {
+            return { key: d.card.key, pos: d.pos, reversed: d.reversed };
+          })
+        }
+      });
+
+      renderResult();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 900);
+  }
+
+  function renderResult() {
+    var me = D.me();
+    var sp = SPREADS[state.spread];
+    var drawn = state.drawn;
+
+    var cardsHtml = drawn.map(function (d, i) {
+      var c = d.card;
+      var isRev = d.reversed;
+      var body = isRev ? c.rev : c.up;
+
+      return '<article class="tarot-card">' +
+        '<div class="tarot-face">' +
+          '<img class="tarot-img' + (isRev ? ' is-rev' : '') + '" src="' + D.esc(c.img) + '" ' +
+            'alt="' + D.esc(c.name) + '" loading="lazy" width="260" height="436">' +
+        '</div>' +
+        '<div class="tarot-body">' +
+          '<p class="tarot-pos">' + D.esc(d.pos) + '</p>' +
+          '<h3 class="tarot-name">' + D.esc(c.name) +
+            '<span class="tarot-en">' + D.esc(c.en) + '</span></h3>' +
+          '<p class="tarot-meta">' +
+            '<span class="tarot-orient' + (isRev ? ' is-rev' : '') + '">' +
+              (isRev ? '逆位' : '正位') + '</span>' +
+            (c.suitCn ? '<span>' + D.esc(c.suitCn) + ' · ' + D.esc(c.element) + '</span>' : '<span>大阿卡纳</span>') +
+          '</p>' +
+          '<p class="tarot-kw">' + D.esc((c.kw || []).join(' · ')) + '</p>' +
+          (me.active
+            ? '<p class="tarot-text">' + D.esc(body) + '</p>' +
+              '<p class="tarot-tip">' + D.esc(c.tip) + '</p>'
+            : '<div class="tarot-locked">牌义是会员的</div>') +
+        '</div>' +
+      '</article>';
+    }).join('');
+
+    app.innerHTML =
+      '<section class="div-hero is-tight">' +
+        '<p class="div-kicker"><a href="divination.html">占卜</a> · 塔罗</p>' +
+        '<h1>' + D.esc(sp.name) + '</h1>' +
+        (state.question ? '<p class="div-lede">问的是：' + D.esc(state.question) + '</p>' : '') +
+      '</section>' +
+
+      '<div class="tarot-grid' + (drawn.length > 3 ? ' is-many' : '') + '">' + cardsHtml + '</div>' +
+
+      (me.active ? '' : D.joinHtml('每张牌的完整牌义和一句话建议，是会员的。')) +
+
+      '<div class="div-actions">' +
+        '<button class="div-btn" id="again" type="button">再抽一次</button>' +
+        '<a class="div-btn is-ghost" href="divination.html">回占卜</a>' +
+      '</div>' +
+
+      '<p class="div-footnote">塔罗显示的是当下最可能的方向，不是结论。' +
+        '抽到不好的牌，通常是在提醒你哪一步该改。</p>';
+
+    document.getElementById('again').addEventListener('click', function () {
+      state.drawn = null;
+      renderIntro();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  if (!CARDS.length) {
+    app.innerHTML = '<p class="div-footnote">牌的数据没加载出来，刷新一下试试。</p>';
+    return;
+  }
+  D.init(renderIntro);
+})();
+</script>
 </body>
 </html>
