@@ -55,7 +55,9 @@
 
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=4"></script>
-<script src="assets/divination.js"></script>
+<script src="assets/supabase-config.js?v=1"></script>
+<script src="assets/backend.js?v=1"></script>
+<script src="assets/divination.js?v=2"></script>
 <script>
 (function () {
   'use strict';
@@ -70,7 +72,7 @@
       ? '<span class="div-chip is-on">' + D.esc(me.cardNo || '会员') + ' · 有效期内</span>'
       : me.loggedIn
         ? '<span class="div-chip">' + D.esc(me.name || '岛民') + ' · 还没开卡</span>'
-        : '<span class="div-chip">游客</span>';
+        : '<a class="div-chip" style="text-decoration:none" href="login.html?next=divination.html">游客 · 点这里登录</a>';
 
     var html =
       '<section class="div-hero">' +
@@ -149,7 +151,7 @@
   }
 
   document.getElementById('year').textContent = new Date().getFullYear();
-  render();
+  D.init(render);
 })();
 </script>
 </body>
