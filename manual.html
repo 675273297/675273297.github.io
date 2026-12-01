@@ -395,9 +395,45 @@
              记录里有：谁（手机号）、问的什么、本卦变卦、动爻。
              接上 Supabase 之后这块会写进 <code>divinations</code> 表，你就能看到会员都占了些啥。</p>
 
+          <h3 id="divcloud">占卜记录怎么进数据库</h3>
+
+          <p>现在的规矩是这样：</p>
+          <table>
+            <thead><tr><th>情况</th><th>记录存哪</th><th>你看得到吗</th></tr></thead>
+            <tbody>
+              <tr><td>没登录（游客）</td><td>只在自己浏览器里</td><td>看不到</td></tr>
+              <tr><td>登录了再占卜</td><td>浏览器存一份 + <code>divinations</code> 表存一份</td><td><strong>看得到</strong></td></tr>
+            </tbody>
+          </table>
+
+          <p>要查会员都算了什么，打开 <a href="divinations.html">占卜记录</a>。
+             这一页要<strong>店家账号</strong>登录才能看。</p>
+
+          <h3 id="divadmin">把自己设成店家</h3>
+
+          <p>先在 <a href="login.html">登录页</a> 用手机号注册或登录，然后在 Supabase 里把你的账号设成店家：</p>
+<pre><code>update public.profiles set role = 'admin'
+ where phone = '你的手机号';</code></pre>
+          <p>改完回 <a href="divinations.html">占卜记录</a> 刷新一次就能看了。</p>
+
+          <h3 id="divsql">数据库那边</h3>
+          <p><code>divinations</code> 表在 <code>tools/supabase-patch-2.sql</code>。字段：</p>
+          <table>
+            <thead><tr><th>字段</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td><code>profile_id</code></td><td>谁的，连到 <code>profiles</code></td></tr>
+              <tr><td><code>kind</code></td><td><code>zhouyi</code> 或 <code>tarot</code></td></tr>
+              <tr><td><code>question</code></td><td>他问的那句话</td></tr>
+              <tr><td><code>summary</code></td><td>一句结果，比如「天地否 之 天水讼」</td></tr>
+              <tr><td><code>payload</code></td><td>完整过程：六爻的值、动爻、本卦变卦的序号</td></tr>
+            </tbody>
+          </table>
+          <p>权限跟前面几张表一个路子：会员只能写自己的、读自己的；店家读全部；
+             <strong>谁也不能改、不能删</strong>。这九条已经实测过了。</p>
+
           <div class="doc-note is-plain">
-            占卜记录现在只在各自的浏览器里，你这边看不到别人的。要汇总到后台，
-            得等会员那块一起接上云端。
+            会员身份这块眼下是「云端或本地，有一边算有效就认」——因为会员卡还没迁到云端，
+            迁完之后就只看云端。这一步是下一件事。
           </div>
         </section>
 
@@ -568,10 +604,15 @@
               <tr><td><code>members.html</code></td><td>会员管理台（店家）</td></tr>
               <tr><td><code>divination.html</code></td><td>占卜入口：两栏 + 最近记录</td></tr>
               <tr><td><code>zhouyi.html</code></td><td>周易摇卦</td></tr>
+              <tr><td><code>login.html</code></td><td>手机号登录 / 注册（Supabase 账号）</td></tr>
+              <tr><td><code>divinations.html</code></td><td>店家后台：会员占卜记录</td></tr>
               <tr><td><code>tarot.html</code></td><td>塔罗抽牌（牌义在写）</td></tr>
               <tr><td><code>assets/divination.js</code></td><td>占卜公共部分：会员判定、记录读写</td></tr>
               <tr><td><code>assets/zhouyi-data.js</code></td><td>六十四卦数据，由 <code>tools/build-zhouyi.mjs</code> 生成，别手改</td></tr>
-              <tr><td><code>styles/divination.css</code></td><td>占卜三个页面的样式</td></tr>
+              <tr><td><code>styles/divination.css</code></td><td>占卜、登录、后台的样式</td></tr>
+              <tr><td><code>assets/supabase-config.js</code></td><td>Supabase 地址和 publishable key（公开的，能见人）</td></tr>
+              <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、读写占卜记录，无依赖</td></tr>
+              <tr><td><code>tools/supabase-patch-2.sql</code></td><td>占卜表的建表脚本</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
               <tr><td><code>styles/global.css</code></td><td>全站设计变量（颜色、字体、留白）</td></tr>
               <tr><td><code>assets/pay-wechat.png</code></td><td>微信收款码（480×480）</td></tr>
@@ -653,6 +694,13 @@
           <h2>十一、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-01</span>
+              <span class="t">接上后端：<a href="login.html">登录页</a>（手机号 + 密码，Supabase 账号）。
+                登录后占的卦会同时写进数据库的 <code>divinations</code> 表，
+                店家在 <a href="divinations.html">占卜记录</a> 能看到全部。
+                权限实测 9 条全过：会员只能写自己的、读自己的，替别人写被拒，改和删被拒，匿名被拒。</span>
+            </li>
             <li>
               <span class="d">2026-12-01</span>
               <span class="t">新增<a href="divination.html">占卜</a>模块：<a href="zhouyi.html">周易摇卦</a>
