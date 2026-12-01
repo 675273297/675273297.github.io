@@ -506,6 +506,104 @@
   color: var(--ink-faint);
 }
 
+/* ---------- 登录：分段 + 报错 ---------- */
+
+.div-tabs {
+  display: flex;
+  width: max-content;
+  gap: 5px;
+  padding: 4px;
+  margin: 0 0 24px;
+  background: var(--bg-warm);
+  border-radius: 999px;
+}
+
+.div-tab {
+  border: 0;
+  background: none;
+  padding: 7px 22px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.div-tab.is-on { background: var(--moss); color: #fff; }
+
+.div-error {
+  margin: 16px 0 0;
+  min-height: 20px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--clay);
+}
+
+/* ---------- 表格（后台记录） ---------- */
+
+.div-tablewrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.div-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.div-table th,
+.div-table td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.div-table th {
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  background: var(--bg-warm);
+}
+
+.div-table tr:last-child td { border-bottom: 0; }
+.div-table td.is-wrap { white-space: normal; min-width: 180px; }
+
+.div-stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.div-stat {
+  flex: 1 1 120px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.div-stat b {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.div-stat span {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
 /* ---------- 窄屏 ---------- */
 
 @media (max-width: 620px) {
