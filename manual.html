@@ -32,6 +32,7 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </header>
@@ -58,10 +59,12 @@
         <a href="#menu">四、改菜单</a>
         <a href="#member">五、会员</a>
         <a href="#divination">六、占卜</a>
-        <a href="#data">八、数据存在哪</a>
-        <a href="#files">九、文件结构</a>
-        <a href="#limits">十、已知限制</a>
-        <a href="#changelog">十一、变更记录</a>
+        <a href="#account">七、我的账户</a>
+        <a href="#config">八、配置项</a>
+        <a href="#data">九、数据存在哪</a>
+        <a href="#files">十、文件结构</a>
+        <a href="#limits">十一、已知限制</a>
+        <a href="#changelog">十二、变更记录</a>
       </nav>
 
       <div class="doc-body">
@@ -115,8 +118,14 @@
               <tr>
                 <td><a href="member.html">会员</a></td>
                 <td><code>member.html</code></td>
-                <td>手机号登录、办会员卡、看自己的到期日</td>
+                <td>办会员卡、付款、看自己的到期日</td>
                 <td>顾客</td>
+              </tr>
+              <tr>
+                <td><a href="account.html">我的</a></td>
+                <td><code>account.html</code></td>
+                <td>改名字、看卡号与到期日、看算过的卦、改密码、退出登录</td>
+                <td>登录后</td>
               </tr>
               <tr>
                 <td><a href="explore.html">探索</a></td>
@@ -460,8 +469,96 @@
         </section>
 
         <!-- ================= 7 ================= -->
+        <section class="doc-sec" id="account">
+          <h2>七、我的账户</h2>
+
+          <p><a href="account.html">account.html</a> 是岛民自己的那一页，导航最右边那个「我的」。
+             登录之后能看到自己的名字、手机号、卡号、身份，还有会员卡到什么时候、剩几天，
+             以及自己算过的卦和抽过的牌。</p>
+
+          <p>这一页能干四件事：<strong>改名字</strong>、<strong>改密码</strong>、
+             <strong>看记录</strong>、<strong>退出登录</strong>。以前这几件散在各处或者干脆没有，
+             现在都收在这一页。</p>
+
+          <table>
+            <thead><tr><th>区域</th><th>里面是什么</th></tr></thead>
+            <tbody>
+              <tr><td>会员卡（最上面那张）</td>
+                  <td>卡号、名字、有效期至、还剩几天。有效的卡是绿的；没开卡是浅色的</td></tr>
+              <tr><td>我的</td>
+                  <td>昵称（可以点「改」直接改）、手机号、卡号、身份（店家 / 岛民）、入岛时间</td></tr>
+              <tr><td>会员</td>
+                  <td>开通时间、年费、一根进度条；快到期会提醒；没开卡会给你「办卡」按钮</td></tr>
+              <tr><td>我算过的</td>
+                  <td>一共算了几次，最近五条（周易 / 塔罗、结果、日期）</td></tr>
+              <tr><td>店家这里</td>
+                  <td>只有店家账号看得到：会员名册、占卜记录、订单、菜单四个入口</td></tr>
+              <tr><td>账号安全</td>
+                  <td>改密码。要先输现在的密码验一下，再输两遍新的</td></tr>
+              <tr><td>页面最下面</td>
+                  <td>退出登录</td></tr>
+            </tbody>
+          </table>
+
+          <h3 id="acctsql">要跑一段 SQL（只跑一次）</h3>
+
+          <p>「我的」页要读的东西比以前多，而且原来 <code>profiles</code> 表只给了「读」的权限，
+             没给「改」的权限 —— 所以在那之前，<strong>改名字是灰的，点了会提示还没开通</strong>。
+             打开 Supabase → SQL Editor → 粘贴 <code>tools/supabase-patch-3-account.sql</code> → Run。</p>
+
+          <p>它只加两个函数，不动任何数据：</p>
+
+          <table>
+            <thead><tr><th>函数</th><th>干什么</th></tr></thead>
+            <tbody>
+              <tr><td><code>my_account()</code></td>
+                  <td>一次拿全：档案 + 会员卡 + 算过几次 + 下过几单；
+                      顺手把到期没改状态的卡标成 <code>expired</code></td></tr>
+              <tr><td><code>update_my_profile(名字)</code></td>
+                  <td>改自己的昵称。只能改自己那一行，长度 1–12 字</td></tr>
+            </tbody>
+          </table>
+
+          <p>跑完最后那句验证，应该返回 2 行，<code>security_type</code> 都是 <code>DEFINER</code>。</p>
+
+          <div class="doc-note">
+            <strong>没跑也能用，只是少两块。</strong>页面会自动退回老办法去查（档案 + 会员卡分两次读），
+            会员状态、卡号、到期日都照常显示，占卜记录也在；
+            只有「入岛时间」和「改名字」这两个要等 SQL 跑完才有。
+          </div>
+
+          <h3 id="whoami">导航上那个小点</h3>
+
+          <p>每个页面的导航里，「我的」后面有个小点：</p>
+
+          <table>
+            <thead><tr><th>小点</th><th>意思</th></tr></thead>
+            <tbody>
+              <tr><td>没有</td><td>这台设备上没登录</td></tr>
+              <tr><td>暖色（陶土色）</td><td>登录了，但还没开卡</td></tr>
+              <tr><td>绿色</td><td>会员有效</td></tr>
+            </tbody>
+          </table>
+
+          <p>这个点不发请求，只读上一次在「我的」页查到的结果，所以不会拖慢任何页面。
+             鼠标停在上面能看到「会员有效 · 至 2027-12-02」。</p>
+
+          <h3 id="acctdata">数据在哪</h3>
+
+          <p>昵称、手机号、卡号、到期日都在 Supabase 的 <code>profiles</code> 和
+             <code>memberships</code> 两张表里，换台设备登录看到的是同一份。
+             浏览器本地只存一份摘要（<code>localStorage</code> 里的 <code>mandao_acct_v1</code>），
+             就是给导航上那个小点用的，退出登录时会清掉。</p>
+
+          <div class="doc-note is-plain">
+            密码改了之后，旧的立刻失效。因为手机号是假邮箱（<code>@mandao.life</code>），
+            <strong>没有「忘记密码」的邮件可收</strong> —— 忘了只能找店家在 Supabase 后台重置。
+          </div>
+        </section>
+
+        <!-- ================= 8 ================= -->
         <section class="doc-sec" id="config">
-          <h2>七、配置项</h2>
+          <h2>八、配置项</h2>
 
           <p>需要改的东西几乎都在 <code>assets/shop-config.js</code> 这一个文件里。改完发布、刷新页面就生效。</p>
 
@@ -578,9 +675,9 @@
           </table>
         </section>
 
-        <!-- ================= 7 ================= -->
+<!-- ================= 9 ================= -->
         <section class="doc-sec" id="data">
-          <h2>八、数据存在哪</h2>
+          <h2>九、数据存在哪</h2>
 
           <p>单机模式下，所有数据存在浏览器的 localStorage 里。名字都带前缀 <code>mandao_</code>。</p>
 
@@ -611,9 +708,9 @@
           <p>菜单有一个「恢复成初始菜单」的按钮（页面最下面，要二次确认），会把菜品和分类重置回最初的 13 道。订单和会员不受影响。</p>
         </section>
 
-        <!-- ================= 8 ================= -->
+<!-- ================= 10 ================= -->
         <section class="doc-sec" id="files">
-          <h2>九、文件结构</h2>
+          <h2>十、文件结构</h2>
 
           <table>
             <thead>
@@ -650,9 +747,9 @@
           <p>发布用的是 <code>tools/publish.mjs</code>，只上传变了的文件。</p>
         </section>
 
-        <!-- ================= 9 ================= -->
+<!-- ================= 11 ================= -->
         <section class="doc-sec" id="limits">
-          <h2>十、已知限制</h2>
+          <h2>十一、已知限制</h2>
 
           <table>
             <thead>
@@ -713,11 +810,24 @@
           </div>
         </section>
 
-        <!-- ================= 10 ================= -->
+<!-- ================= 12 ================= -->
         <section class="doc-sec" id="changelog">
-          <h2>十一、变更记录</h2>
+          <h2>十二、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-02</span>
+              <span class="t">新增<a href="account.html">「我的」页</a>：名字、手机号、卡号、身份、入岛时间，
+                会员卡的到期日和还剩几天，算过几次看得到全部记录；昵称能直接改，
+                密码能自己换（先验旧密码），退出登录也收在这一页。
+                每个页面的导航最右边多了「我的」，后面那个小点绿的表示会员有效。
+                要跑一次 <code>tools/supabase-patch-3-account.sql</code>（加两个函数，不动数据）。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-02</span>
+              <span class="t"><a href="member.html">会员页</a>改成以云端为准：在别的设备上开的卡、
+                店家在后台开的卡，这一页都能认出来，不会再让你重复付一次钱。</span>
+            </li>
             <li>
               <span class="d">2026-12-01</span>
               <span class="t"><a href="tarot.html">塔罗</a>做完了：七十八张 Rider-Waite 原版牌面（公有领域），
@@ -809,6 +919,7 @@
       <a href="menu-admin.html">菜单管理</a>
       <a href="members.html">会员管理</a>
       <a href="member.html">会员</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -816,5 +927,6 @@
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
 </script>
+<script src="assets/whoami.js?v=1"></script>
 </body>
 </html>
