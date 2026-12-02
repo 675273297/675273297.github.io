@@ -16,7 +16,7 @@
   var MAX_LOCAL = 200;
 
   // 云端登录态缓存
-  var cloud = { checked: false, on: false, profile: null, member: null, error: '' };
+  var cloud = { checked: false, on: false, profile: null, member: null, account: null, error: '' };
 
   /* ---------- 小工具 ---------- */
 
@@ -68,13 +68,20 @@
     B.ensureSession()
       .then(function (s) {
         if (!s) return null;
-        return Promise.all([B.profile(), B.memberStatus()]);
+        return B.myAccount().then(function (a) {
+          if (!a) return null;
+          return {
+            profile: { id: a.id, phone: a.phone, name: a.name, role: a.role },
+            account: a
+          };
+        });
       })
       .then(function (res) {
         if (res) {
           cloud.on = true;
-          cloud.profile = res[0] || null;
-          cloud.member = res[1] || null;
+          cloud.profile = res.profile;
+          cloud.account = res.account;
+          cloud.member = res.account;
         }
       })
       .catch(function (e) {
@@ -107,24 +114,51 @@
     };
   }
 
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  /** 本地自动起的占位名（「岛民0002」）不算名字 */
+  function realName(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    if (/^岛民\d{3,4}$/.test(s)) return '';
+    return s;
+  }
+
+  /** 2027-12-02 */
+  function fmtDate(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
   /** 当前是谁、能不能看完整解读。云端优先，云端不通就退回本地。 */
   function me() {
     var local = localMe();
-    if (!cloud.on || !cloud.profile) return local;
+    var a = (cloud.on && cloud.profile) ? cloud.account : null;
+    if (!a) return local;
 
-    var ms = cloud.member && cloud.member.status;
-    var cloudActive = ms === 'active';
-
+    var ms = a.status || 'none';
     return {
       loggedIn: true,
       // 云端还没开卡但本地有卡，先认本地，别把人挡在外面
-      active: cloudActive || local.active,
-      status: ms || local.status,
+      active: ms === 'active' || local.active,
+      status: ms !== 'none' ? ms : (local.status || 'none'),
       source: 'cloud',
-      name: cloud.profile.name || local.name,
-      phone: cloud.profile.phone || local.phone,
-      cardNo: (cloud.member && cloud.member.card_no) || local.cardNo,
-      expiresAtText: local.expiresAtText
+      role: a.role || 'member',
+      name: a.name || realName(local.name),
+      phone: a.phone || local.phone,
+      cardNo: a.card_no || local.cardNo,
+      activatedAt: a.activated_at || '',
+      activatedAtText: fmtDate(a.activated_at),
+      expiresAt: a.expires_at || '',
+      expiresAtText: a.expires_at ? fmtDate(a.expires_at) : (local.expiresAtText || ''),
+      daysLeft: a.days_left == null ? 0 : a.days_left,
+      note: a.note || '',
+      proof: a.proof || '',
+      divinations: a.divinations,
+      orders: a.orders,
+      localActive: local.active
     };
   }
 
@@ -199,15 +233,37 @@
       '</div>';
   }
 
+  /** 退出登录之后把缓存清掉，再 init 一次就能回到游客视角 */
+  function reset() {
+    cloud.checked = false;
+    cloud.on = false;
+    cloud.profile = null;
+    cloud.member = null;
+    cloud.account = null;
+    cloud.error = '';
+  }
+
+  /** 会员状态的中文说法 */
+  function statusText(status) {
+    return status === 'active' ? '会员有效'
+      : status === 'pending' ? '等你确认到账'
+      : status === 'expired' ? '已过期'
+      : status === 'frozen' ? '已冻结'
+      : '还没开卡';
+  }
+
   global.MandaoDivine = {
     esc: esc,
     read: read,
     write: write,
     uid: uid,
     fmtTime: fmtTime,
+    fmtDate: fmtDate,
     init: init,
+    reset: reset,
     cloud: cloud,
     me: me,
+    statusText: statusText,
     list: list,
     mine: mine,
     record: record,
