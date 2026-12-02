@@ -1441,6 +1441,7 @@
     getMember: getMember,
     listMembers: listMembers,
     getMemberById: getMemberById,
+    decorateMember: decorateMember,
     findMemberByPhone: findMemberByPhone,
     findPendingMember: findPendingMember,
     saveMember: saveMember,
