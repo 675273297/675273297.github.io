@@ -9,7 +9,11 @@
  *   await MandaoBackend.signUp(手机号, 密码, 昵称)
  *   await MandaoBackend.signIn(手机号, 密码)
  *   await MandaoBackend.profile()     我的档案 { id, phone, name, role }
+ *   await MandaoBackend.myAccount()   档案 + 会员卡 + 统计（一次拿全）
+ *   await MandaoBackend.updateName(昵称)
+ *   await MandaoBackend.changePassword(手机号, 旧密码, 新密码)
  *   await MandaoBackend.memberStatus() 我的会员卡 { status, expires_at, card_no }
+ *   MandaoBackend.cachedAccount()     上次拿到的账户摘要（不发请求）
  *   await MandaoBackend.addDivination({ kind, question, summary, payload })
  *   await MandaoBackend.listDivinations({ limit })
  */
@@ -93,6 +97,21 @@
     });
   }
 
+  /** 调数据库里的函数（rpc） */
+  function rpc(fn, args) {
+    return fetch(BASE + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(args || {})
+    }).then(parse);
+  }
+
+  /** 这个函数在库里还不存在？（还没跑对应的 SQL 补丁） */
+  function isMissingFn(e) {
+    return !!e && (e.status === 404 ||
+      /PGRST20[0-9]|Could not find the function|does not exist/i.test(e.message || ''));
+  }
+
   /* ---------- 手机号 ↔ 邮箱 ---------- */
 
   function phone2email(phone) {
@@ -171,6 +190,7 @@
     var s = readSession();
     saveSession(null);
     _profile = null;
+    cacheAccount(null);
     if (!s) return Promise.resolve();
     return fetch(BASE + '/auth/v1/logout', {
       method: 'POST',
@@ -188,7 +208,7 @@
     if (_profile && !force) return Promise.resolve(_profile);
     var s = readSession();
     if (!s || !s.user.id) return Promise.resolve(null);
-    return rest('profiles?select=id,phone,name,role,auth_id&auth_id=eq.' + s.user.id)
+    return rest('profiles?select=id,phone,name,role,auth_id,created_at&auth_id=eq.' + s.user.id)
       .then(function (rows) {
         _profile = (rows && rows[0]) || null;
         return _profile;
@@ -204,6 +224,105 @@
       if (!p) return null;
       return rest('memberships?select=card_no,status,expires_at&profile_id=eq.' + p.id)
         .then(function (rows) { return (rows && rows[0]) || null; });
+    });
+  }
+
+  /* ---------- 我的账户 ---------- */
+
+  var ACCT_KEY = 'mandao_acct_v1';
+
+  /**
+   * 把「我是谁、卡到什么时候」缓存下来，好让每个页面的导航
+   * 不用发请求就知道现在是不是会员。
+   */
+  function cacheAccount(a) {
+    try {
+      if (a) global.localStorage.setItem(ACCT_KEY, JSON.stringify({
+        name: a.name || '', phone: a.phone || '',
+        card_no: a.card_no || '', status: a.status || '',
+        expires_at: a.expires_at || '', days_left: a.days_left || 0,
+        role: a.role || 'member', at: Date.now()
+      }));
+      else global.localStorage.removeItem(ACCT_KEY);
+    } catch (e) {}
+    // 让导航上的小点跟着变
+    try { global.dispatchEvent(new CustomEvent('mandao:account')); } catch (e2) {}
+    return a;
+  }
+
+  function cachedAccount() {
+    try {
+      var raw = global.localStorage.getItem(ACCT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  /**
+   * 一次拿到档案 + 会员卡 + 统计。
+   * 后端没跑补丁 3 的话，退回旧的两次查询，页面不至于空着。
+   */
+  function myAccount(force) {
+    var s = readSession();
+    if (!s) return Promise.resolve(null);
+
+    return rpc('my_account').then(function (a) {
+      if (!a) return null;
+      _profile = null;    // 顺手让 profile() 重新读一次
+      return cacheAccount(a);
+    }).catch(function (e) {
+      if (!isMissingFn(e)) throw e;
+      // 退回：老办法，自己拼
+      return Promise.all([profile(force), memberStatus()]).then(function (res) {
+        var p = res[0], m = res[1];
+        if (!p) return null;
+        var ms = (m && m.status) || 'none';
+        var days = 0;
+        if (ms === 'active' && m && m.expires_at) {
+          days = Math.max(0, Math.ceil((new Date(m.expires_at).getTime() - Date.now()) / 86400000));
+          if (days <= 0) ms = 'expired';
+        }
+        return cacheAccount({
+          id: p.id, phone: p.phone, name: p.name, role: p.role,
+          joined_at: p.created_at || '',
+          card_no: (m && m.card_no) || '', status: ms,
+          activated_at: null,
+          expires_at: (m && m.expires_at) || '',
+          days_left: days, note: '', proof: '',
+          divinations: null, orders: null
+        });
+      });
+    });
+  }
+
+  /** 改自己的昵称 */
+  function updateName(name) {
+    return rpc('update_my_profile', { p_name: String(name || '') })
+      .catch(function (e) {
+        if (isMissingFn(e)) {
+          var err = new Error('改名功能还没开通，店家要先跑一段 SQL（见手册「我的账户」）');
+          err.status = 501;
+          throw err;
+        }
+        throw e;
+      })
+      .then(function (res) {
+        _profile = null;
+        var c = cachedAccount();
+        if (c) { c.name = (res && res.name) || name; try { global.localStorage.setItem(ACCT_KEY, JSON.stringify(c)); } catch (e2) {} }
+        return res;
+      });
+  }
+
+  /** 换密码（先给旧密码，验过了才改） */
+  function changePassword(phone, oldPw, newPw) {
+    return signIn(phone, oldPw).then(function () {
+      return fetch(BASE + '/auth/v1/user', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ password: newPw })
+      }).then(parse);
+    }).then(function (u) {
+      return { ok: true, user: u };
     });
   }
 
@@ -262,6 +381,11 @@
     profile: profile,
     isAdmin: isAdmin,
     memberStatus: memberStatus,
+    rpc: rpc,
+    myAccount: myAccount,
+    cachedAccount: cachedAccount,
+    updateName: updateName,
+    changePassword: changePassword,
     addDivination: addDivination,
     listDivinations: listDivinations,
     listDivinationsWithPeople: listDivinationsWithPeople
