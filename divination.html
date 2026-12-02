@@ -32,6 +32,7 @@
       <a href="divination.html" aria-current="page">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </header>
@@ -49,6 +50,7 @@
       <a href="member.html">会员</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于慢岛</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -56,8 +58,8 @@
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=4"></script>
 <script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=1"></script>
-<script src="assets/divination.js?v=2"></script>
+<script src="assets/backend.js?v=2"></script>
+<script src="assets/divination.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -68,11 +70,19 @@
     var me = D.me();
     var rows = D.mine().slice(0, 6);
 
-    var who = me.active
-      ? '<span class="div-chip is-on">' + D.esc(me.cardNo || '会员') + ' · 有效期内</span>'
-      : me.loggedIn
-        ? '<span class="div-chip">' + D.esc(me.name || '岛民') + ' · 还没开卡</span>'
-        : '<a class="div-chip" style="text-decoration:none" href="login.html?next=divination.html">游客 · 点这里登录</a>';
+    var who;
+    if (me.active) {
+      who = '<a class="div-chip is-on" style="text-decoration:none" href="account.html">' +
+        D.esc(me.cardNo || '会员') +
+        (me.expiresAtText ? ' · 至 ' + D.esc(me.expiresAtText) : ' · 有效期内') +
+        '</a>';
+    } else if (me.loggedIn) {
+      who = '<a class="div-chip" style="text-decoration:none" href="account.html">' +
+        D.esc(me.name || '岛民') + ' · 还没开卡</a>';
+    } else {
+      who = '<a class="div-chip" style="text-decoration:none" href="login.html?next=divination.html">' +
+        '游客 · 点这里登录</a>';
+    }
 
     var html =
       '<section class="div-hero">' +
@@ -110,7 +120,7 @@
 
       (rows.length
         ? '<section class="div-history">' +
-            '<div class="div-sec-head"><h2>你问过的</h2>' +
+            '<div class="div-sec-head"><h2>这台设备上问过的</h2>' +
               '<button class="div-link" type="button" id="clear">清空</button></div>' +
             '<ul class="div-histlist">' +
               rows.map(function (r) {
@@ -121,8 +131,18 @@
                 '</li>';
               }).join('') +
             '</ul>' +
+            (me.loggedIn
+              ? '<p class="div-footnote" style="margin-top:14px">' +
+                  '上面的只存在这台设备上。<a href="account.html">在「我的」里看全部记录 →</a></p>'
+              : '') +
           '</section>'
-        : '') +
+        : (me.loggedIn
+            ? '<section class="div-history">' +
+                '<div class="div-sec-head"><h2>你问过的</h2></div>' +
+                '<p class="div-footnote" style="margin:0">' +
+                  '记录都在 <a href="account.html">「我的」</a> 那一页。</p>' +
+              '</section>'
+            : '')) +
 
       '<p class="div-footnote">占卜只当一面镜子。店里的事、身体的事、钱的事，' +
         '该拿主意的还是你自己。</p>';
@@ -154,5 +174,6 @@
   D.init(render);
 })();
 </script>
+<script src="assets/whoami.js?v=1"></script>
 </body>
 </html>
