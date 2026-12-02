@@ -32,6 +32,7 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </header>
@@ -49,6 +50,7 @@
       <a href="member.html">会员</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于慢岛</a>
+      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -56,8 +58,8 @@
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=4"></script>
 <script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=1"></script>
-<script src="assets/divination.js?v=2"></script>
+<script src="assets/backend.js?v=2"></script>
+<script src="assets/divination.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -76,7 +78,7 @@
     if (/^[a-z0-9._-]+\.html(\?[^#]*)?$/i.test(raw)) next = raw;
   } catch (e) {}
 
-  function go() { location.href = next || 'divination.html'; }
+  function go() { location.href = next || 'account.html'; }
 
   function render() {
     if (!B || !B.configured) {
@@ -139,25 +141,45 @@
       '</section>' +
       '<section class="div-card">' +
         '<div class="div-actions" style="margin-top:0">' +
-          '<a class="div-btn" href="' + D.esc(next || 'divination.html') + '">继续</a>' +
+          '<a class="div-btn" href="' + D.esc(next || 'account.html') + '">' +
+            (next ? '继续' : '去「我的」看看') + '</a>' +
+          '<a class="div-btn is-ghost" href="divination.html">去占卜</a>' +
           '<button class="div-btn is-ghost" id="out" type="button">退出登录</button>' +
         '</div>' +
+        '<p class="div-hint">名字、卡号、到期时间都在「我的」那一页；换密码、退出登录也在那儿。</p>' +
       '</section>';
 
     document.getElementById('out').addEventListener('click', function () {
       B.signOut().then(function () {
         if (Shop && Shop.signOut) Shop.signOut();
+        if (D && D.reset) D.reset();
         render();
       });
     });
 
-    B.profile().then(function (p) {
+    B.myAccount().then(function (a) {
       var who = document.getElementById('who');
       if (!who) return;
-      who.textContent = p
-        ? ((p.name || '岛民') + ' · ' + p.phone + (p.role === 'admin' ? ' · 店家' : ''))
-        : '账号已登录，但档案还没建好，刷新一次试试。';
-    }).catch(function () {});
+      if (!a) {
+        who.textContent = '账号是登着的，但档案没读回来，刷新一次试试。';
+        return;
+      }
+      var bits = [a.name || '岛民', a.phone];
+      if (a.role === 'admin') bits.push('店家');
+      if (a.status === 'active') {
+        bits.push('会员有效 · 至 ' + (D.fmtDate(a.expires_at) || '—'));
+      } else if (a.status === 'pending') {
+        bits.push('等店家确认');
+      } else if (a.status === 'expired') {
+        bits.push('会员已过期');
+      } else {
+        bits.push('还没开卡');
+      }
+      who.textContent = bits.join(' · ');
+    }).catch(function () {
+      var who = document.getElementById('who');
+      if (who) who.textContent = '账号已登录，但资料没读回来。';
+    });
   }
 
   var D = window.MandaoDivine;
@@ -223,5 +245,6 @@
   render();
 })();
 </script>
+<script src="assets/whoami.js?v=1"></script>
 </body>
 </html>
