@@ -106,8 +106,8 @@
               <tr>
                 <td><a href="members.html">会员管理</a></td>
                 <td><code>members.html</code></td>
-                <td>会员名单：新增、开通、续费、停用、导出备份</td>
-                <td>你</td>
+                <td>会员名册（云端）：开通、续费、停用、驳回、导出备份</td>
+                <td>你（店家账号登录）</td>
               </tr>
               <tr>
                 <td><a href="menu-admin.html">菜单管理</a></td>
@@ -162,8 +162,9 @@
 
           <div class="doc-note">
             <strong>三个后台入口</strong>：<code>orders.html</code> 里的「店家」标签是接单台，
-            <code>members.html</code> 是会员名单，<code>menu-admin.html</code> 是菜单后台。
-            三个都要口令，进一次就记住，换页面不用重输。
+            <code>members.html</code> 是会员名册，<code>menu-admin.html</code> 是菜单后台。
+            接单台和菜单后台要口令，进一次就记住，换页面不用重输；
+            <strong>会员名册要店家账号登录</strong>，因为那一页有别人的手机号。
           </div>
         </section>
 
@@ -186,7 +187,9 @@
             它的实际作用是——<strong>防止顾客在你的平板上误点进后台</strong>。
           </div>
 
-          <p>以后接了云端，身份由服务端校验，那时候口令才会变成真的门禁。</p>
+          <p><strong>会员管理已经换成店家账号登录</strong>（那一页有别人的手机号）。
+             口令现在只管 <a href="orders.html">订单管理</a> 和
+             <a href="menu-admin.html">菜单管理</a>。</p>
         </section>
 
         <!-- ================= 3 ================= -->
@@ -300,30 +303,32 @@
 
           <p>会员是<strong>年费 100 元 / 365 天</strong>，不是储值，不能抵扣消费。</p>
 
-          <h3>两种开卡方式</h3>
+          <p>卡存在云端（Supabase 的 <code>memberships</code> 表），跟着账号走：
+             顾客换手机、换浏览器，登录进去看到的都是同一张卡。</p>
 
-          <p><strong>方式 A：你直接给人开（推荐，最快）</strong></p>
+          <h3>方式 A：顾客自己申请，你远程确认（常用）</h3>
           <ol>
-            <li>打开 <a href="members.html">会员管理</a>，输口令</li>
-            <li>点右上角「新增会员」，填手机号、称呼（备注随便写，只有你看得到）</li>
-            <li>「顺便开通几天」默认 365，点保存 —— 人当场就是会员了，卡号自动生成</li>
+            <li>顾客打开 <a href="member.html">会员</a>，点「登录 · 注册」，用手机号加密码注册一个账号</li>
+            <li>注册完回来点「立即付款」：手机上点「微信支付」或「支付宝」直接跳 App；
+                电脑上显示二维码长按识别。会员是固定价，配了固定金额码就<strong>不用再输 100</strong></li>
+            <li>付完把交易单号填进去提交 —— 云端状态变成「待确认」，单号一起记下</li>
+            <li>你打开 <a href="members.html">会员管理</a>，「待确认」那一条就是他，旁边有单号</li>
+            <li>核对到账，点「到账了，开通一年」；顾客在 <a href="account.html">我的</a> 刷新一下，就是绿色会员卡</li>
           </ol>
-          <p>收钱还是线下收（微信转账/现金都行），这一步只是建档。想先建档不收钱，把天数改成 <code>0</code>。</p>
 
-          <p><strong>方式 B：顾客自己在网站上申请</strong></p>
+          <h3>方式 B：你直接给人开（walk-in、收现金）</h3>
           <ol>
-            <li>顾客打开 <a href="member.html">会员</a>，填手机号和称呼</li>
-            <li>点「立即付款」：手机上点「微信支付」或「支付宝」直接跳 App；电脑上/微信里
-                显示二维码长按识别。会员是固定价，配了固定金额码就<strong>不用再输 100</strong></li>
-            <li>付完把交易单号填进去，提交——你那边就多一条「待确认」</li>
-            <li>你打开 <a href="members.html">会员管理</a>，看到「待确认」名单和交易单号</li>
-            <li>核对到账后点「到账了，开通一年」；不对就点「驳回」</li>
+            <li>打开 <a href="members.html">会员管理</a>（要店家账号登录）</li>
+            <li>点「给谁留个位置」，填手机号、称呼（备注随便写，只有你看得到）</li>
+            <li>「顺便开通几天」默认 365，点保存 —— 当场就是会员，卡号自动生成。
+                想先留位置不收钱，把天数改成 <code>0</code></li>
           </ol>
+          <p>对方之后用这个手机号注册，会自动认领这张卡，卡号和到期日都不变。</p>
 
           <div class="doc-note">
-            <strong>方式 B 只在同一台设备上成立。</strong>
-            会员名单存在你这台设备的浏览器里，顾客用自己手机申请，你这边看不到。
-            想让顾客在自己手机上申请、你远程确认，得先接云端——这件事还没做。
+            <strong>会员管理现在要店家账号登录，口令不管用了。</strong>
+            这一页有别人的手机号，口令写在公开的 JS 里，挡不住人。
+            订单管理和菜单管理还是用口令 <strong>2580</strong>。
           </div>
 
           <h3>会员管理台能干什么</h3>
@@ -332,18 +337,28 @@
               <tr><th>按钮</th><th>作用</th></tr>
             </thead>
             <tbody>
-              <tr><td>新增会员</td><td>手动建档，可顺便开通</td></tr>
+              <tr><td>给谁留个位置</td><td>手动建档，可顺便开通。对方还没注册也能先建</td></tr>
+              <tr><td>到账了，开通一年</td><td>把「待确认」的申请批下来，从今天算 365 天</td></tr>
               <tr><td>续一年</td><td>到期日往后顺延 365 天。还在有效期内的就叠加上去，不会吞掉剩余天数</td></tr>
-              <tr><td>开通一年</td><td>给过期或没开通的人重新开，从今天算起</td></tr>
+              <tr><td>开通一年</td><td>给过期或没开卡的人重新开，从今天算起</td></tr>
               <tr><td>停用 / 恢复使用</td><td>暂停用卡，记录不删，随时能救回来</td></tr>
               <tr><td>改资料</td><td>改称呼、手机号、备注</td></tr>
-              <tr><td>删除</td><td>点两次才真的删（第一次变成「确定删除？」）</td></tr>
+              <tr><td>驳回</td><td>退掉一条待确认的申请。对方变回「还没开卡」，可以重新付款申请</td></tr>
+              <tr><td>删除</td><td>点两次才真的删（第一次变成「确定删除？」）。有订单记录的人删不了，改成停用</td></tr>
+              <tr><td>刷新</td><td>重新取一次云端名单。别人在别的设备上改过，点这个就看到</td></tr>
               <tr><td>导出表格</td><td>下载 CSV，Excel / WPS 双击就能开</td></tr>
-              <tr><td>备份 / 恢复</td><td>下载或读入 <code>.json</code> 备份。换电脑、换浏览器靠这个搬数据</td></tr>
+              <tr><td>备份</td><td>下载一份 <code>.json</code>，存着心里有底</td></tr>
             </tbody>
           </table>
 
-          <p>顶上有四个数字：总人数、生效中、待确认、30 天内到期。下面可以按状态筛，也可以搜名字、手机号、卡号。</p>
+          <p>顶上有四个数字：总人数、生效中、待确认、30 天内到期。下面可以按状态筛
+             （包括「没开卡」——注册了还没办卡的人），也可以搜名字、手机号、卡号。</p>
+
+          <h3>这台设备上的旧名单</h3>
+
+          <p>以前会员记在浏览器里。如果会员管理页顶上冒出「这台设备上还有 N 位旧会员」，
+             点「搬到云端」就一次性搬过去：按手机号去重，已经在线上的跳过，
+             还有效的按剩余天数续上。卡号会按云端顺序重新发。</p>
 
           <h3>卡号</h3>
 
@@ -691,9 +706,10 @@
               <tr><td><code>mandao_cart_v1</code></td><td>购物车</td></tr>
               <tr><td><code>mandao_orders_v1</code></td><td>所有订单</td></tr>
               <tr><td><code>mandao_counter_v1</code></td><td>取餐号计数器（按天重置）</td></tr>
-              <tr><td><code>mandao_members_v1</code></td><td>会员名单（现在主用的就是这个）</td></tr>
-<tr><td><code>mandao_member_v1</code></td><td>旧版的单条会员记录，已经自动迁进上面那个，可以不管它</td></tr>
-              <tr><td><code>mandao_session_v1</code></td><td>登录的手机号</td></tr>
+              <tr><td><code>mandao_members_v1</code></td><td>旧的本地会员名单。会员已经搬到云端，
+                  这个只在会员管理页出现「搬旧名单」时才读一次</td></tr>
+<tr><td><code>mandao_member_v1</code></td><td>更早的单条会员记录，可以不管它</td></tr>
+              <tr><td><code>mandao_session_v1</code></td><td>旧的本地登录（只记手机号，现在是点单用的残留）</td></tr>
               <tr><td><code>mandao_admin_v1</code></td><td>是否已解锁后台</td></tr>
               <tr><td><code>mandao_pay_method_v1</code></td><td>顾客上次选的支付方式</td></tr>
             </tbody>
@@ -732,7 +748,7 @@
               <tr><td><code>assets/tarot/*.jpg</code></td><td>七十八张牌面，宽 260，平均 40 KB，懒加载</td></tr>
               <tr><td><code>styles/divination.css</code></td><td>占卜、登录、后台的样式</td></tr>
               <tr><td><code>assets/supabase-config.js</code></td><td>Supabase 地址和 publishable key（公开的，能见人）</td></tr>
-              <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、读写占卜记录，无依赖</td></tr>
+              <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、账户、读写占卜记录、店家读名册，无依赖</td></tr>
               <tr><td><code>tools/supabase-patch-2.sql</code></td><td>占卜表的建表脚本</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
               <tr><td><code>styles/global.css</code></td><td>全站设计变量（颜色、字体、留白）</td></tr>
@@ -774,9 +790,9 @@
                     手机浏览器还能直接跳进 App 付款</td>
               </tr>
               <tr>
-                <td>会员名单只在这台设备上</td>
-                <td>存在 localStorage，没有后端</td>
-                <td>换电脑用「备份 / 恢复」搬；想多人同时看要接云端</td>
+                <td>会员名单在云端，但改了不会自动刷新</td>
+                <td>页面是静态的，没有长连接</td>
+                <td>会员管理页点「刷新」；顾客那边刷新页面也能看到最新状态</td>
               </tr>
               <tr>
                 <td>每笔收款要你手动确认</td>
@@ -815,6 +831,16 @@
           <h2>十二、变更记录</h2>
 
           <ul class="doc-log">
+            <li>
+              <span class="d">2026-12-02</span>
+              <span class="t">会员搬到云端了。<a href="members.html">会员管理</a>不再读写这台设备的
+                浏览器，改成读数据库：顾客在自己手机上付款、填单号，你在这边的名册里
+                看到「待确认」，点一下「到账了，开通一年」他就生效了——不用再手写 SQL。
+                这一页改成<strong>店家账号登录</strong>（有别人的手机号，口令挡不住）。
+                <a href="member.html">会员页</a>也不再走「手机号+称呼」的本地卡，
+                没登录就只给一个「登录 · 注册」的入口。
+                本地旧名单会在页面顶上提示「搬到云端」，按手机号去重导入。</span>
+            </li>
             <li>
               <span class="d">2026-12-02</span>
               <span class="t">新增<a href="account.html">「我的」页</a>：名字、手机号、卡号、身份、入岛时间，
