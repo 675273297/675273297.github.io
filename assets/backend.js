@@ -222,7 +222,7 @@
   function memberStatus() {
     return profile().then(function (p) {
       if (!p) return null;
-      return rest('memberships?select=card_no,status,expires_at&profile_id=eq.' + p.id)
+      return rest('memberships?select=card_no,status,expires_at,activated_at,applied_at,proof&profile_id=eq.' + p.id)
         .then(function (rows) { return (rows && rows[0]) || null; });
     });
   }
@@ -285,9 +285,11 @@
           id: p.id, phone: p.phone, name: p.name, role: p.role,
           joined_at: p.created_at || '',
           card_no: (m && m.card_no) || '', status: ms,
-          activated_at: null,
+          activated_at: (m && m.activated_at) || '',
           expires_at: (m && m.expires_at) || '',
-          days_left: days, note: '', proof: '',
+          days_left: days, note: (m && m.note) || '',
+          applied_at: (m && m.applied_at) || '',
+          proof: (m && m.proof) || '',
           divinations: null, orders: null
         });
       });
@@ -323,6 +325,43 @@
       }).then(parse);
     }).then(function (u) {
       return { ok: true, user: u };
+    });
+  }
+
+  /* ---------- 店家：会员名册 ---------- */
+
+  /**
+   * 名册一次拿全：档案 + 会员卡。
+   * 能看到谁、能改谁，全在库里判（RLS + 函数里的 is_admin），前端不另做判断。
+   * 店家手动建档的人是「先有档案、还没注册」，注册时会自动认领，卡号不变。
+   */
+  function adminListMembers() {
+    var P = 'profiles?select=id,phone,name,role,created_at&order=created_at.asc';
+    var M = 'memberships?select=profile_id,card_no,status,activated_at,' +
+            'expires_at,applied_at,proof,note,updated_at';
+
+    return Promise.all([rest(P), rest(M)]).then(function (res) {
+      var by = {};
+      (res[1] || []).forEach(function (m) { by[m.profile_id] = m; });
+
+      return (res[0] || []).map(function (p) {
+        var m = by[p.id] || {};
+        return {
+          profile_id: p.id,
+          phone: p.phone || '',
+          name: p.name || '',
+          role: p.role || 'member',
+          joined_at: p.created_at || '',
+          card_no: m.card_no || '',
+          status: m.status || 'none',
+          activated_at: m.activated_at || '',
+          expires_at: m.expires_at || '',
+          applied_at: m.applied_at || '',
+          proof: m.proof || '',
+          note: m.note || '',
+          updated_at: m.updated_at || ''
+        };
+      });
     });
   }
 
@@ -382,10 +421,12 @@
     isAdmin: isAdmin,
     memberStatus: memberStatus,
     rpc: rpc,
+    isMissingFn: isMissingFn,
     myAccount: myAccount,
     cachedAccount: cachedAccount,
     updateName: updateName,
     changePassword: changePassword,
+    adminListMembers: adminListMembers,
     addDivination: addDivination,
     listDivinations: listDivinations,
     listDivinationsWithPeople: listDivinationsWithPeople
