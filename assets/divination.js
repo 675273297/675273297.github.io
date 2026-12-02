@@ -155,6 +155,8 @@
       expiresAtText: a.expires_at ? fmtDate(a.expires_at) : (local.expiresAtText || ''),
       daysLeft: a.days_left == null ? 0 : a.days_left,
       note: a.note || '',
+      appliedAt: a.applied_at || '',
+      appliedAtText: a.applied_at ? fmtDate(a.applied_at) : '',
       proof: a.proof || '',
       divinations: a.divinations,
       orders: a.orders,
