@@ -57,11 +57,11 @@
 </footer>
 
 <script src="assets/shop-config.js?v=4"></script>
-<script src="assets/shop-core.js?v=4"></script>
+<script src="assets/shop-core.js?v=5"></script>
 <script src="assets/shop-pay.js?v=4"></script>
 <script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=2"></script>
-<script src="assets/divination.js?v=3"></script>
+<script src="assets/backend.js?v=4"></script>
+<script src="assets/divination.js?v=4"></script>
 <script>
 (function () {
   'use strict';
@@ -115,13 +115,17 @@
       '</div>';
     } else if (m.status === 'pending') {
       meta = '<div class="member-card-meta">' +
-        '<div><span>提交于</span><strong>' + fmtDate(m.appliedAt) + '</strong></div>' +
+        (m.appliedAt
+          ? '<div><span>提交于</span><strong>' + fmtDate(m.appliedAt) + '</strong></div>'
+          : '') +
         '<div><span>状态</span><strong>等待店家确认</strong></div>' +
       '</div>';
     } else if (m.status === 'expired') {
       meta = '<div class="member-card-meta">' +
-        '<div><span>已于</span><strong>' + esc(m.expiresAtText) + '</strong></div>' +
-        '<div><span>状态</span><strong>已过期</strong></div>' +
+        (m.expiresAtText
+          ? '<div><span>已于</span><strong>' + esc(m.expiresAtText) + '</strong></div>'
+          : '') +
+        '<div><span>状态</span><strong>' + (m.expiresAtText ? '已过期' : '还没开卡') + '</strong></div>' +
       '</div>';
     }
 
@@ -171,52 +175,59 @@
           '<circle cx="24" cy="30" r="2.2" fill="currentColor"/>' +
         '</svg>' +
         '<h1>岛上见</h1>' +
-        '<p>慢岛生活是会员邀请制的小社区。<br>先留个联系方式，把名字写在会员卡上。</p>' +
-        '<div class="sd-field" style="text-align:left">' +
-          '<label class="sd-label" for="phone">手机号</label>' +
-          '<input class="sd-input" id="phone" type="tel" inputmode="numeric" maxlength="11" ' +
-            'autocomplete="tel" placeholder="11 位手机号">' +
-        '</div>' +
-        '<div class="sd-field" style="text-align:left">' +
-          '<label class="sd-label" for="name">怎么称呼你</label>' +
-          '<input class="sd-input" id="name" type="text" maxlength="12" ' +
-            'autocomplete="nickname" placeholder="选填，比如「小林」">' +
-        '</div>' +
-        '<button class="submit-btn" type="button" id="loginBtn" style="width:100%;margin-top:22px">进去</button>' +
+        '<p>慢岛生活是会员邀请制的小社区。<br>' +
+          '办卡要用手机号注册一个账号——卡跟着账号走，换手机也还在。</p>' +
+        '<button class="submit-btn" type="button" id="goLoginBtn" ' +
+          'style="width:100%;margin-top:22px">登录 · 注册</button>' +
         '<div class="gate-note">' +
           '会员年费 ' + Shop.memberCfg().price + ' 元，一年为期。<br>' +
-          '现在这一步只是留下联系方式，还没到付钱。' +
+          '登录之后能看到付款码；付完把单号填上，店家核对到账就开通。' +
         '</div>' +
       '</div>';
 
-    var phone = document.getElementById('phone');
-    var name = document.getElementById('name');
-    var btn = document.getElementById('loginBtn');
+    var btn = document.getElementById('goLoginBtn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        location.href = 'login.html?next=member.html';
+      });
+    }
+  }
 
-    function submit() {
-      var res = Shop.signIn(phone.value, name.value);
-      if (!res.ok) {
-        toast(res.msg);
-        phone.focus();
-        return;
-      }
-      render();
+  /** 提交付款单号：登录了就写云端，没登录才是老的本地申请 */
+  function applyNow(code) {
+    var text = String(code || '').trim();
+
+    if (B && B.loggedIn && B.loggedIn()) {
+      return B.rpc('apply_membership', { p_proof: text })
+        .then(function () {
+          if (B.myAccount) B.myAccount(true).catch(function () {});
+          return { ok: true };
+        })
+        .catch(function (e) {
+          return { ok: false, msg: friendly(e) };
+        });
     }
 
-    btn.addEventListener('click', submit);
-    [phone, name].forEach(function (el) {
-      el.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') submit();
-      });
-    });
-    phone.focus();
+    return Shop.applyMember(code);
+  }
+
+  function friendly(e) {
+    var t = String((e && e.message) || e || '');
+    if (B && B.isMissingFn && B.isMissingFn(e)) return '申请通道还没开通，到店里说一声手机号就行';
+    if (/已经提交过|有效期内/.test(t)) return t;
+    if (/Failed to fetch|NetworkError|Load failed|Network request failed/i.test(t)) {
+      return '网络没连上，过一会儿再试';
+    }
+    return t || '没提交成功，再试一次';
   }
 
   /* ---------- 开通 ---------- */
 
   function renderJoin(m) {
     var cfg = Shop.memberCfg();
-    var expired = m.status === 'expired';
+    // 从来没开通过的人只会走到这里（申请被驳回、或者还没开卡），
+    // 那种情况下说「续一年」是错的
+    var expired = m.status === 'expired' && !!m.expiresAtText;
 
     elApp.innerHTML =
       cardHtml(m) +
@@ -252,11 +263,13 @@
           subtitle: '慢岛生活 · 年会费',
           amountText: String(cfg.price),
           onSubmitProof: function (code) {
-            return Shop.applyMember(code);
+            return applyNow(code);
           },
           onDone: function () {
             toast('已提交，等店家确认');
-            render();
+            // 云端状态变了，得重新取一次才知道现在是「待确认」
+            if (D && D.init) D.init(render);
+            else render();
           }
         });
       });
@@ -274,7 +287,9 @@
       '<section class="sd-card">' +
         '<h2 class="sd-card-title">等店家确认</h2>' +
         '<p style="font-size:13.5px;color:var(--ink-soft);line-height:1.9;margin:0">' +
-          '你提交的付款单号 <span class="proof-badge">' + esc(m.proof) + '</span> 已经收到。<br>' +
+          (m.proof
+            ? '你提交的付款单号 <span class="proof-badge">' + esc(m.proof) + '</span> 已经收到。<br>'
+            : '付款单号已经收到了。<br>') +
           '店家核对到账后会为你开通，这一页刷新就能看到结果。' +
         '</p>' +
         '<p class="sd-hint" style="margin-top:18px">' +
@@ -336,6 +351,7 @@
       activatedAt: me.activatedAt || '',
       expiresAtText: me.expiresAtText || '',
       daysLeft: me.daysLeft || 0,
+      appliedAt: me.appliedAt || '',
       proof: me.proof || ''
     };
   }
@@ -356,36 +372,19 @@
   function render() {
     var me = (D && D.me) ? D.me() : null;
 
-    // 云端说话算数：卡在云端，别的设备上也一样
+    // 云端说话算数：卡在云端，换设备、换浏览器都是同一张
     if (me && me.source === 'cloud') {
       if (me.status === 'active') { renderActive(fromCloud(me)); return; }
       if (me.status === 'pending') { renderPending(fromCloud(me)); return; }
       if (me.status === 'expired' || me.status === 'frozen') { renderJoin(fromCloud(me)); return; }
-      // 云端没卡：本地也没有旧卡的话，就用云端的数据（名字跟「我的」页一致）
-      if (!me.localActive) { renderJoin(fromCloud(me)); return; }
-      // 本地还留着一张旧卡，先别把人挡外面
-    }
-
-    // 云端登录了但这台设备没留联系方式：补一份，省得再输一遍
-    var session = Shop.getSession();
-    if (!session && me && me.loggedIn && me.phone) {
-      try { Shop.signIn(me.phone, me.name || ''); } catch (e) {}
-      session = Shop.getSession();
-    }
-
-    if (!session) {
-      renderLogin();
+      renderJoin(fromCloud(me));
       return;
     }
 
-    var m = Shop.getMember();
-    if (m.status === 'active') {
-      renderActive(m);
-    } else if (m.status === 'pending') {
-      renderPending(m);
-    } else {
-      renderJoin(m);
-    }
+    // 没登录云端就只给一个入口。
+    // 以前「手机号 + 称呼」就能在这台设备上领一张卡，店家那边看不见——
+    // 那种卡不再单独走了，不然会出现「我这边显示已提交、店家名册里没有」。
+    renderLogin();
   }
 
   document.getElementById('year').textContent = new Date().getFullYear();
