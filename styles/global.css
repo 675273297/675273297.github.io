@@ -133,7 +133,9 @@ main { flex: 1; }
 
 .site-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 28px;
+  row-gap: 10px;
   font-size: 14.5px;
   letter-spacing: 0.08em;
 }
@@ -162,6 +164,19 @@ main { flex: 1; }
   color: var(--moss);
 }
 .site-nav a[aria-current="page"]::after { width: 100%; }
+
+/* 导航里的「我的」：登录了亮一个点，会员是绿的 */
+.who-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: 1.5px;
+  background: var(--clay);
+}
+
+.who-dot.is-member { background: var(--moss); }
 
 /* ---------- 首页主视觉 ---------- */
 
@@ -469,7 +484,7 @@ main { flex: 1; }
 @media (max-width: 720px) {
   .site-header { padding: 20px 0; }
   .site-header .wrap { gap: 16px; }
-  .site-nav { gap: 20px; font-size: 14px; }
+  .site-nav { gap: 16px; row-gap: 8px; font-size: 14px; }
   .wrap { padding: 0 20px; }
   .news-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
   .news-card { padding: 16px; gap: 13px; }
@@ -483,6 +498,7 @@ main { flex: 1; }
 @media (max-width: 420px) {
   .news-grid { grid-template-columns: 1fr; }
   .brand-name { font-size: 18px; }
+  .site-nav { gap: 13px; font-size: 13.5px; }
 }
 
 /* 尊重用户的减少动效偏好 */
