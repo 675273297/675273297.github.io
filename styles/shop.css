@@ -2278,6 +2278,15 @@ html.is-paysheet-open body { overflow: hidden; }
 .mem-badge.is-pending { background: #fbeade; color: var(--clay); }
 .mem-badge.is-expired { background: var(--bg-warm); color: var(--ink-faint); }
 .mem-badge.is-frozen { background: #eee9e2; color: var(--ink-faint); }
+.mem-badge.is-none { background: #f4f0e9; color: var(--ink-soft); }
+
+/* 处理中的按钮别让人连点两下 */
+.mini-btn:disabled,
+.admin-logout:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
 
 .mem-phone {
   margin-top: 6px;
