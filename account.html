@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的 · 慢岛生活</title>
+<meta name="description" content="看你的卡号、到期时间，改名字、改密码，看算过的卦，从这里退出登录。">
+<meta name="theme-color" content="#faf7f2">
+<link rel="canonical" href="https://mandao.life/account.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/shop.css?v=4">
+<link rel="stylesheet" href="styles/account.css?v=1">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 38.5c3.2 2.4 6.4 2.4 9.6 0s6.4-2.4 9.6 0 6.4-2.4 9.6 0" stroke="var(--moss)" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 26v-6M24 24.5c-2.1 0-3.4-1.3-3.4-3.2M24 22.6c1.7 0 2.8-1 2.8-2.6" stroke="var(--moss)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="order.html">点单</a>
+      <a href="explore.html">探索</a>
+      <a href="divination.html">占卜</a>
+      <a href="about.html">关于</a>
+      <a href="member.html">会员</a>
+      <a href="account.html" aria-current="page">我的</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap sd-page" id="app"></div>
+</main>
+
+<div class="sd-toast" id="toast" role="status" aria-live="polite"></div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="order.html">点单</a>
+      <a href="orders.html">我的订单</a>
+      <a href="member.html">会员</a>
+      <a href="divination.html">占卜</a>
+      <a href="account.html">我的</a>
+      <a href="about.html">关于慢岛</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/shop-config.js?v=4"></script>
+<script src="assets/shop-core.js?v=4"></script>
+<script src="assets/supabase-config.js?v=1"></script>
+<script src="assets/backend.js?v=2"></script>
+<script src="assets/divination.js?v=3"></script>
+<script src="assets/whoami.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+
+  var B = window.MandaoBackend;
+  var D = window.MandaoDivine;
+  var Shop = window.MandaoShop;
+
+  var app = document.getElementById('app');
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  var acct = null;        // myAccount() 的结果
+  var recent = [];        // 最近几条占卜（云端，没有就用本地）
+  var loading = true;
+  var errText = '';
+  var editing = '';       // '' | 'name' | 'pw'
+  var busy = false;
+
+  function esc(s) { return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2400);
+  }
+
+  function cfg() {
+    try { return (Shop && Shop.memberCfg) ? Shop.memberCfg() : {}; }
+    catch (e) { return {}; }
+  }
+
+  /* ---------- 读数据 ---------- */
+
+  function load() {
+    errText = '';
+    acct = null;
+    recent = [];
+
+    if (!B || !B.configured || !B.loggedIn()) {
+      loading = false;
+      render();
+      return;
+    }
+
+    loading = true;
+    render();
+
+    B.ensureSession()
+      .then(function (s) {
+        if (!s) { acct = null; return null; }
+        return B.myAccount().then(function (a) {
+          acct = a;
+          if (!a) return null;
+          // 自己算过的最近几条：带上 profileId，别把店家看到的全部当成自己的
+          return B.listDivinations({ limit: 5, profileId: a.id })
+            .then(function (rows) { recent = Array.isArray(rows) ? rows : []; })
+            .catch(function () { recent = []; });
+        });
+      })
+      .catch(function (e) {
+        errText = (e && e.message) || '读不到你的资料';
+      })
+      .then(function () {
+        loading = false;
+        render();
+      });
+  }
+
+  /* ---------- 状态 ---------- */
+
+  function statusOf(a) {
+    var st = (a && a.status) || 'none';
+    if (st === 'active' && a.expires_at && new Date(a.expires_at).getTime() < Date.now()) {
+      st = 'expired';
+    }
+    return st;
+  }
+
+  function chip(a) {
+    var st = statusOf(a);
+    var cls = st === 'active' ? 'is-active'
+      : st === 'pending' ? 'is-pending' : 'is-dead';
+    var txt = { active: '会员有效', pending: '等待确认', expired: '已过期',
+                frozen: '已冻结', none: '还没开卡' }[st] || st;
+    return '<span class="acct-chip ' + cls + '">' + esc(txt) + '</span>';
+  }
+
+  /* ---------- 会员卡 ---------- */
+
+  function cardHtml(a) {
+    var st = statusOf(a);
+    var cls = st === 'active' ? ''
+      : st === 'pending' ? ' is-pending'
+      : (st === 'expired' || st === 'frozen') ? ' is-expired' : ' is-none';
+
+    var label = st === 'active' ? 'Slow Island · Member'
+      : st === 'pending' ? 'Waiting for confirmation'
+      : (st === 'expired' || st === 'frozen') ? 'Membership expired'
+      : 'Not a member yet';
+
+    var meta = '';
+    if (st === 'active') {
+      meta = '<div class="member-card-meta">' +
+        '<div><span>有效期至</span><strong>' + esc(D.fmtDate(a.expires_at) || '—') + '</strong></div>' +
+        '<div><span>还可以</span><strong>' + (a.days_left || 0) + ' 天</strong></div>' +
+      '</div>';
+    } else if (st === 'pending') {
+      meta = '<div class="member-card-meta">' +
+        '<div><span>状态</span><strong>等店家确认到账</strong></div>' +
+      '</div>';
+    } else {
+      meta = '<div class="member-card-meta">' +
+        '<div><span>年费</span><strong>' + (cfg().price || 100) + ' 元 / 年</strong></div>' +
+      '</div>';
+    }
+
+    return '<div class="member-card' + cls + '">' +
+      '<div class="member-card-label">' + esc(label) + '</div>' +
+      (a.card_no ? '<div class="member-card-no">' + esc(a.card_no) + '</div>' : '') +
+      '<h2 class="member-card-name">' + esc(a.name || '岛民') + '</h2>' +
+      '<div class="member-card-slogan">慢岛生活 · 一座不赶时间的岛</div>' +
+      meta +
+    '</div>';
+  }
+
+  /* ---------- 我的 ---------- */
+
+  function infoCard(a) {
+    var nameRow;
+
+    if (editing === 'name') {
+      nameRow =
+        '<div class="acct-edit">' +
+          '<span class="k">昵称</span>' +
+          '<input class="sd-input" id="nameInput" type="text" maxlength="12" ' +
+            'autocomplete="nickname" value="' + esc(a.name || '') + '" placeholder="最多 12 个字">' +
+          '<button class="acct-mini is-main" id="nameSave" type="button"' + (busy ? ' disabled' : '') + '>' +
+            (busy ? '存中…' : '保存') + '</button>' +
+          '<button class="acct-mini" id="nameCancel" type="button">算了</button>' +
+        '</div>';
+    } else {
+      nameRow =
+        '<div class="acct-row"><span class="k">昵称</span>' +
+          '<span class="v">' +
+            (a.name ? esc(a.name) : '<span class="acct-dim">还没起名字</span>') +
+            '<button class="acct-link acct-edit-btn" id="nameEdit" type="button">改</button>' +
+          '</span>' +
+        '</div>';
+    }
+
+    return '<section class="sd-card">' +
+      '<h2 class="sd-card-title">我的</h2>' +
+      nameRow +
+      '<div class="acct-row"><span class="k">手机号</span>' +
+        '<span class="v">' + esc(a.phone || '—') + '</span></div>' +
+      '<div class="acct-row"><span class="k">卡号</span>' +
+        '<span class="v is-muted">' + esc(a.card_no || '—') + '</span></div>' +
+      '<div class="acct-row"><span class="k">身份</span>' +
+        '<span class="v">' + (a.role === 'admin' ? '店家' : '岛民') + '</span></div>' +
+      '<div class="acct-row"><span class="k">入岛</span>' +
+        '<span class="v is-muted">' + (D.fmtDate(a.joined_at) || '—') + '</span></div>' +
+    '</section>';
+  }
+
+  /* ---------- 会员 ---------- */
+
+  function row(k, v, muted) {
+    return '<div class="acct-row"><span class="k">' + esc(k) + '</span>' +
+      '<span class="v' + (muted ? ' is-muted' : '') + '">' + v + '</span></div>';
+  }
+
+  function memberCard(a) {
+    var st = statusOf(a);
+    var total = cfg().days || 365;
+    var rows = '';
+    var body = '';
+    var action = '';
+
+    if (st === 'active') {
+      if (a.activated_at) rows += row('开通于', esc(D.fmtDate(a.activated_at) || '—'), true);
+      rows += row('年费', (cfg().price || 100) + ' 元 / ' + total + ' 天', true);
+
+      var days = a.days_left || 0;
+      var pct = Math.max(2, Math.min(100, Math.round(days / total * 100)));
+      body =
+        '<div class="acct-bar"><div class="acct-bar-fill" style="width:' + pct + '%"></div></div>' +
+        '<p class="acct-bar-note">还剩 ' + days + ' 天' +
+          (days <= 30 ? '　快到期了，到店里说一声就能续' : '') + '</p>';
+
+    } else if (st === 'pending') {
+      body = '<p class="acct-bar-note">' +
+        (a.proof ? '付款单号 ' + esc(a.proof) + ' 收到了，等店家核对到账。' : '等店家核对到账。') +
+        '刷新这一页就能看到结果。</p>';
+      action = '<a class="acct-mini is-main" href="member.html" ' +
+        'style="display:inline-block;margin-top:16px;text-decoration:none">去看看进度</a>';
+
+    } else if (st === 'frozen') {
+      body = '<p class="acct-bar-note">这张卡被店家暂时停用了，有疑问直接到店里问。</p>';
+
+    } else if (st === 'expired') {
+      body = '<p class="acct-bar-note">到期了。想继续留在岛上，续一年就好。</p>';
+      action = '<a class="acct-mini is-main" href="member.html" ' +
+        'style="display:inline-block;margin-top:16px;text-decoration:none">续一年</a>';
+
+    } else {
+      body = '<p class="acct-bar-note">办了卡，占卜的完整解读才打得开。</p>';
+      action = '<a class="acct-mini is-main" href="member.html" ' +
+        'style="display:inline-block;margin-top:16px;text-decoration:none">办卡</a>';
+    }
+
+    return '<section class="sd-card">' +
+      '<h2 class="sd-card-title">会员</h2>' +
+      rows + body + action +
+    '</section>';
+  }
+
+  /* ---------- 算过的 ---------- */
+
+  function divCard() {
+    var local = [];
+    try { local = D.mine().slice(0, 5); } catch (e) { local = []; }
+
+    var rows = (recent && recent.length) ? recent : local;
+    var total = (acct && typeof acct.divinations === 'number') ? acct.divinations : rows.length;
+
+    var list = rows.length
+      ? '<ul class="acct-hist">' + rows.map(function (r) {
+          var when = r.created_at || r.at;
+          return '<li>' +
+            '<span class="kind">' + (r.kind === 'zhouyi' ? '周易' : '塔罗') + '</span>' +
+            '<span class="main">' + esc(r.summary || r.question || '') + '</span>' +
+            '<span class="when">' + (when ? esc(String(when).slice(0, 10)) : '') + '</span>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '<p class="sd-hint" style="margin:0">还没有。心里有事的时候，去摇一卦或者抽一张牌。</p>';
+
+    return '<section class="sd-card">' +
+      '<h2 class="sd-card-title">我算过的</h2>' +
+      (total ? '<p class="sd-hint" style="margin:0 0 6px">一共 ' + total + ' 次</p>' : '') +
+      list +
+      '<a class="acct-more" href="divination.html">去占卜 →</a>' +
+    '</section>';
+  }
+
+  /* ---------- 店家入口 ---------- */
+
+  function adminCard() {
+    if (!acct || acct.role !== 'admin') return '';
+    return '<section class="sd-card">' +
+      '<h2 class="sd-card-title">店家这里</h2>' +
+      '<div class="acct-quick">' +
+        '<a href="members.html">会员名册</a>' +
+        '<a href="divinations.html">占卜记录</a>' +
+        '<a href="orders.html">订单</a>' +
+        '<a href="menu-admin.html">菜单</a>' +
+      '</div>' +
+    '</section>';
+  }
+
+  /* ---------- 账号安全 ---------- */
+
+  function pwCard(a) {
+    var head = '<h2 class="sd-card-title">账号安全</h2>';
+
+    if (editing !== 'pw') {
+      return '<section class="sd-card">' + head +
+        '<p class="sd-hint" style="margin:0 0 16px">手机号就是账号，改不了。' +
+          '密码想换一个随时可以换，忘了的话来找店家帮你重置。</p>' +
+        '<button class="acct-mini" id="pwEdit" type="button">改密码</button>' +
+      '</section>';
+    }
+
+    return '<section class="sd-card">' + head +
+      '<div class="acct-pw">' +
+        '<div class="sd-field">' +
+          '<label class="sd-label" for="pwOld">现在的密码</label>' +
+          '<input class="sd-input" id="pwOld" type="password" autocomplete="current-password" ' +
+            'maxlength="64" placeholder="先验一下是你本人">' +
+        '</div>' +
+        '<div class="sd-field">' +
+          '<label class="sd-label" for="pwNew">新密码</label>' +
+          '<input class="sd-input" id="pwNew" type="password" autocomplete="new-password" ' +
+            'maxlength="64" placeholder="至少 6 位">' +
+        '</div>' +
+        '<div class="sd-field">' +
+          '<label class="sd-label" for="pwNew2">再输一次</label>' +
+          '<input class="sd-input" id="pwNew2" type="password" autocomplete="new-password" ' +
+            'maxlength="64" placeholder="两边要一样">' +
+        '</div>' +
+        '<p class="acct-error" id="pwErr" style="display:none;margin:0"></p>' +
+        '<div class="acct-quick" style="gap:10px">' +
+          '<button class="acct-mini is-main" id="pwSave" type="button"' + (busy ? ' disabled' : '') + '>' +
+            (busy ? '改中…' : '换掉') + '</button>' +
+          '<button class="acct-mini" id="pwCancel" type="button">算了</button>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  /* ---------- 页面 ---------- */
+
+  function render() {
+    if (!B || !B.configured) {
+      app.innerHTML = '<div class="acct-head">' +
+          '<p class="acct-kicker">慢岛 · 岛民</p>' +
+          '<h1 class="acct-title">还没连上</h1>' +
+          '<p class="acct-lede">这一页要读你的资料，现在后端还没接上。' +
+            '可以先回 <a href="member.html">会员页</a>。</p>' +
+        '</div>';
+      return;
+    }
+
+    if (loading) {
+      app.innerHTML = '<div class="acct-loading">正在认人…</div>';
+      return;
+    }
+
+    if (!B.loggedIn()) { renderGuest(); return; }
+    if (!acct) { renderFail(); return; }
+
+    renderMe();
+  }
+
+  function renderGuest() {
+    app.innerHTML =
+      '<div class="acct-head">' +
+        '<p class="acct-kicker">慢岛 · 岛民</p>' +
+        '<h1 class="acct-title">还没登录</h1>' +
+        '<p class="acct-lede">这一页要认人：谁的名字、卡号多少、卡到什么时候。' +
+          '用手机号登进来，这些就都有了。</p>' +
+      '</div>' +
+      '<section class="sd-card">' +
+        '<a class="submit-btn" href="login.html?next=account.html" ' +
+          'style="display:block;text-align:center;text-decoration:none">登录 / 注册</a>' +
+        '<p class="sd-hint" style="text-align:center;margin-top:18px;margin-bottom:0">' +
+          '手机号加密码就行，不用验证码。</p>' +
+      '</section>';
+  }
+
+  function renderFail() {
+    app.innerHTML =
+      '<div class="acct-head">' +
+        '<p class="acct-kicker">慢岛 · 岛民</p>' +
+        '<h1 class="acct-title">出了点问题</h1>' +
+      '</div>' +
+      (errText ? '<p class="acct-error">' + esc(errText) + '</p>' : '') +
+      '<section class="sd-card">' +
+        '<p class="sd-hint" style="margin:0 0 18px">账号是登着的，但资料没读回来。' +
+          '多半是网络抖了一下，或者店家刚改了数据库。</p>' +
+        '<div class="acct-quick">' +
+          '<button class="acct-mini is-main" id="retry" type="button">再试一次</button>' +
+          '<button class="acct-mini" id="out" type="button">退出登录</button>' +
+        '</div>' +
+      '</section>';
+
+    var retry = document.getElementById('retry');
+    if (retry) retry.addEventListener('click', load);
+    var out = document.getElementById('out');
+    if (out) out.addEventListener('click', doSignOut);
+  }
+
+  function renderMe() {
+    var a = acct;
+
+    app.innerHTML =
+      '<div class="acct-head">' +
+        '<p class="acct-kicker">慢岛 · 岛民</p>' +
+        '<h1 class="acct-title">' + esc(a.name || '岛民') + '</h1>' +
+        '<p class="acct-lede">名字、卡号、到期时间都在这一页。' +
+          '想改哪里，点后面那两个字就行。</p>' +
+        '<div style="margin-top:18px">' + chip(a) + '</div>' +
+      '</div>' +
+
+      cardHtml(a) +
+      infoCard(a) +
+      memberCard(a) +
+      divCard() +
+      adminCard() +
+      pwCard(a) +
+
+      '<div class="acct-foot">' +
+        '<p class="acct-foot-note">退出之后，这一台设备就不记得你了。<br>' +
+          '会员身份跟着账号走，换台设备登回来还是同一张卡。</p>' +
+        '<button class="acct-out" id="out" type="button">退出登录</button>' +
+      '</div>';
+
+    bind();
+  }
+
+  function bind() {
+    var nameEdit = document.getElementById('nameEdit');
+    if (nameEdit) nameEdit.addEventListener('click', function () {
+      editing = 'name';
+      render();
+      var el = document.getElementById('nameInput');
+      if (el) { el.focus(); el.select(); }
+    });
+
+    var nameCancel = document.getElementById('nameCancel');
+    if (nameCancel) nameCancel.addEventListener('click', function () {
+      editing = '';
+      render();
+    });
+
+    var nameSave = document.getElementById('nameSave');
+    if (nameSave) nameSave.addEventListener('click', saveName);
+
+    var nameInput = document.getElementById('nameInput');
+    if (nameInput) nameInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') saveName();
+      if (e.key === 'Escape') { editing = ''; render(); }
+    });
+
+    var pwEdit = document.getElementById('pwEdit');
+    if (pwEdit) pwEdit.addEventListener('click', function () {
+      editing = 'pw';
+      render();
+      var el = document.getElementById('pwOld');
+      if (el) el.focus();
+    });
+
+    var pwCancel = document.getElementById('pwCancel');
+    if (pwCancel) pwCancel.addEventListener('click', function () {
+      editing = '';
+      render();
+    });
+
+    var pwSave = document.getElementById('pwSave');
+    if (pwSave) pwSave.addEventListener('click', savePw);
+
+    var out = document.getElementById('out');
+    if (out) out.addEventListener('click', doSignOut);
+  }
+
+  /* ---------- 改名 ---------- */
+
+  function saveName() {
+    if (busy) return;
+    var el = document.getElementById('nameInput');
+    if (!el) return;
+
+    var name = String(el.value || '').trim();
+    if (!name) { toast('名字不能留空'); el.focus(); return; }
+    if (name.length > 12) { toast('名字最多 12 个字'); el.focus(); return; }
+    if (name === (acct.name || '')) { editing = ''; render(); return; }
+
+    busy = true;
+    var btn = document.getElementById('nameSave');
+    if (btn) { btn.disabled = true; btn.textContent = '存中…'; }
+
+    B.updateName(name).then(function () {
+      busy = false;
+      acct.name = name;
+      editing = '';
+      toast('改好了');
+      render();
+    }).catch(function (e) {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+      toast((e && e.message) || '没改成，等一下再试');
+    });
+  }
+
+  /* ---------- 改密码 ---------- */
+
+  function pwFail(msg) {
+    var el = document.getElementById('pwErr');
+    if (el) { el.textContent = msg; el.style.display = 'block'; }
+  }
+
+  function savePw() {
+    if (busy) return;
+
+    var oldEl = document.getElementById('pwOld');
+    var newEl = document.getElementById('pwNew');
+    var new2El = document.getElementById('pwNew2');
+    if (!oldEl || !newEl || !new2El) return;
+
+    var oldPw = oldEl.value || '';
+    var newPw = newEl.value || '';
+    var new2 = new2El.value || '';
+
+    if (!oldPw) { pwFail('先填现在的密码'); oldEl.focus(); return; }
+    if (newPw.length < 6) { pwFail('新密码至少 6 位'); newEl.focus(); return; }
+    if (newPw !== new2) { pwFail('两次输的新密码不一样'); new2El.focus(); return; }
+    if (newPw === oldPw) { pwFail('新密码跟旧的一样，换一个吧'); newEl.focus(); return; }
+
+    busy = true;
+    var btn = document.getElementById('pwSave');
+    if (btn) { btn.disabled = true; btn.textContent = '改中…'; }
+
+    B.changePassword(acct.phone, oldPw, newPw).then(function () {
+      busy = false;
+      editing = '';
+      toast('密码换好了，下次用新的登');
+      render();
+    }).catch(function (e) {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '换掉'; }
+      var msg = (e && e.message) || '没改成';
+      if (/Invalid login credentials/i.test(msg)) msg = '现在的密码不对';
+      else if (/Password should be|at least 6/i.test(msg)) msg = '新密码太短，至少 6 位';
+      else if (/Failed to fetch|NetworkError/i.test(msg)) msg = '网络没通，等一下再试';
+      pwFail(msg);
+    });
+  }
+
+  /* ---------- 退出 ---------- */
+
+  function doSignOut() {
+    if (busy) return;
+    busy = true;
+    B.signOut().catch(function () {}).then(function () {
+      try { if (Shop && Shop.signOut) Shop.signOut(); } catch (e) {}
+      if (D && D.reset) D.reset();
+      busy = false;
+      editing = '';
+      acct = null;
+      recent = [];
+      try { location.reload(); } catch (e) { render(); }
+    });
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  load();
+})();
+</script>
+</body>
+</html>
