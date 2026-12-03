@@ -32,7 +32,7 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
+      <a class="nav-auth" href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -59,7 +59,7 @@
         <a href="#menu">四、改菜单</a>
         <a href="#member">五、会员</a>
         <a href="#divination">六、占卜</a>
-        <a href="#account">七、我的账户</a>
+        <a href="#account">七、账户：改名、密码、退出</a>
         <a href="#config">八、配置项</a>
         <a href="#data">九、数据存在哪</a>
         <a href="#files">十、文件结构</a>
@@ -118,14 +118,9 @@
               <tr>
                 <td><a href="member.html">会员</a></td>
                 <td><code>member.html</code></td>
-                <td>办会员卡、付款、看自己的到期日</td>
-                <td>顾客</td>
-              </tr>
-              <tr>
-                <td><a href="account.html">我的</a></td>
-                <td><code>account.html</code></td>
-                <td>改名字、看卡号与到期日、看算过的卦、改密码、退出登录</td>
-                <td>登录后</td>
+                <td>没登录是介绍页（价格、权益、登录入口）；登录后就是「我的」：
+                    会员卡、办卡付款、昵称手机号、算过的卦、改密码、退出登录</td>
+                <td>所有人</td>
               </tr>
               <tr>
                 <td><a href="explore.html">探索</a></td>
@@ -313,7 +308,7 @@
                 电脑上显示二维码长按识别。会员是固定价，配了固定金额码就<strong>不用再输 100</strong></li>
             <li>付完把交易单号填进去提交 —— 云端状态变成「待确认」，单号一起记下</li>
             <li>你打开 <a href="members.html">会员管理</a>，「待确认」那一条就是他，旁边有单号</li>
-            <li>核对到账，点「到账了，开通一年」；顾客在 <a href="account.html">我的</a> 刷新一下，就是绿色会员卡</li>
+            <li>核对到账，点「到账了，开通一年」；顾客在 刷新一下，就是绿色会员卡</li>
           </ol>
 
           <h3>方式 B：你直接给人开（walk-in、收现金）</h3>
@@ -394,7 +389,7 @@
              接上 Supabase 之后这一处不用改，换的是底下那层数据。</p>
 
           <h3>周易怎么摇</h3>
-          <p>三枚铜钱摇六次。正面记三、背面记二，三枚加起来：</p>
+          <p>三枚铜钱摇六次。字面记三、花面记二，三枚加起来：</p>
           <table>
             <thead><tr><th>点数</th><th>名称</th><th>阴阳</th><th>动不动</th></tr></thead>
             <tbody>
@@ -405,6 +400,18 @@
             </tbody>
           </table>
           <p>六爻从下往上排。有动爻才会出「变卦」，变卦是事情往哪儿走；没有动爻就只有本卦，说明局面暂时定住了。</p>
+
+          <p><strong>两种摇法，页面上可以选：</strong></p>
+          <table>
+            <thead><tr><th>方式</th><th>适合</th><th>怎么走</th></tr></thead>
+            <tbody>
+              <tr><td>一爻一爻摇</td><td>想慢慢来，每摇一爻停一下，心里跟着走</td>
+                  <td>点一次摇一爻，铜钱落定、卦上多一根线</td></tr>
+              <tr><td>一次摇完</td><td>不想一条条点，想一把出结果</td>
+                  <td>点一下，六爻自己走完，直接出卦</td></tr>
+            </tbody>
+          </table>
+          <p>选哪个记在这台设备的浏览器里，下次进来还是上次那个。</p>
 
           <h3>数据从哪来</h3>
           <p><code>assets/zhouyi-data.js</code> 是生成的，<strong>别手改</strong>：</p>
@@ -485,11 +492,13 @@
 
         <!-- ================= 7 ================= -->
         <section class="doc-sec" id="account">
-          <h2>七、我的账户</h2>
+          <h2>七、账户：改名、密码、退出</h2>
 
-          <p><a href="account.html">account.html</a> 是岛民自己的那一页，导航最右边那个「我的」。
-             登录之后能看到自己的名字、手机号、卡号、身份，还有会员卡到什么时候、剩几天，
-             以及自己算过的卦和抽过的牌。</p>
+          <p>「会员」和「我的」以前是两个页面，现在是同一个 <a href="member.html">member.html</a>：
+             没登录看到的是介绍和登录入口，登录之后同一页就变成你自己的那一页。</p>
+
+          <p>导航最右边那个圆角按钮就是入口：<strong>没登录显示「登录」，登录了显示「我的」</strong>，
+             后面那个小点绿的表示会员有效。点它去的就是这一页。</p>
 
           <p>这一页能干四件事：<strong>改名字</strong>、<strong>改密码</strong>、
              <strong>看记录</strong>、<strong>退出登录</strong>。以前这几件散在各处或者干脆没有，
@@ -544,7 +553,7 @@
 
           <h3 id="whoami">导航上那个小点</h3>
 
-          <p>每个页面的导航里，「我的」后面有个小点：</p>
+          <p>导航最右边那个圆角按钮（「登录」或者你的名字）后面有个小点：</p>
 
           <table>
             <thead><tr><th>小点</th><th>意思</th></tr></thead>
@@ -746,7 +755,9 @@
               <tr><td><code>assets/zhouyi-data.js</code></td><td>六十四卦数据，由 <code>tools/build-zhouyi.mjs</code> 生成，别手改</td></tr>
               <tr><td><code>assets/tarot-data.js</code></td><td>七十八张牌数据，由 <code>tools/build-tarot.mjs</code> 生成，别手改</td></tr>
               <tr><td><code>assets/tarot/*.jpg</code></td><td>七十八张牌面，宽 260，平均 40 KB，懒加载</td></tr>
-              <tr><td><code>styles/divination.css</code></td><td>占卜、登录、后台的样式</td></tr>
+              <tr><td><code>styles/divination.css</code></td><td>占卜、登录、后台的结构样式（三页共用）</td></tr>
+              <tr><td><code>styles/divination-art.css</code></td><td>只管观感：周易的宣纸朱印、塔罗的夜蓝金线。只加在 body 的 class 上，不影响别的页</td></tr>
+              <tr><td><code>styles/account.css</code></td><td>会员页「我的」那部分的样式（卡片、进度条、历史列表）</td></tr>
               <tr><td><code>assets/supabase-config.js</code></td><td>Supabase 地址和 publishable key（公开的，能见人）</td></tr>
               <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、账户、读写占卜记录、店家读名册，无依赖</td></tr>
               <tr><td><code>tools/supabase-patch-2.sql</code></td><td>占卜表的建表脚本</td></tr>
@@ -832,6 +843,30 @@
 
           <ul class="doc-log">
             <li>
+              <span class="d">2026-12-03</span>
+              <span class="t"><strong>「会员」和「我的」合成一页</strong>了。导航右边不再有两个入口，
+                最右上角是个圆角按钮：没登录写「登录」，登录了写「我的」，后面一个点绿的表示会员有效。
+                旧地址 <code>account.html</code> 会自动跳到这一页。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-03</span>
+              <span class="t">周易修了三处：<strong>铜钱以前一直显示「乾」</strong>（写死了，摇完不换），
+                现在会真的翻成「字 / 花」，下面还写这一爻是几点、什么爻；
+                加了<strong>「一爻一爻摇 / 一次摇完」的开关</strong>，选哪个会记住；
+                PC 上<strong>卦象居中放大</strong>，不再缩在左边一小撮。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-03</span>
+              <span class="t">两个占卜页各有了自己的调子：<strong>周易是宣纸、朱印、铜钱</strong>，
+                <strong>塔罗是夜蓝、星点、金线</strong>。只改观感，不动摇卦和抽牌的规则。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-03</span>
+              <span class="t"><strong>白话和牌义都加长了</strong>：六十四卦的白话从两三百字写到四五百字，
+                七十八张塔罗的正位 / 逆位也各写厚了一倍。读起来更像有人在旁边跟你分析，
+                不是一句话判生死。含糊的卦象会把几种可能都摊开说。</span>
+            </li>
+            <li>
               <span class="d">2026-12-02</span>
               <span class="t">会员搬到云端了。<a href="members.html">会员管理</a>不再读写这台设备的
                 浏览器，改成读数据库：顾客在自己手机上付款、填单号，你在这边的名册里
@@ -843,7 +878,7 @@
             </li>
             <li>
               <span class="d">2026-12-02</span>
-              <span class="t">新增<a href="account.html">「我的」页</a>：名字、手机号、卡号、身份、入岛时间，
+              <span class="t">新增<a href="member.html">「我的」页</a>：名字、手机号、卡号、身份、入岛时间，
                 会员卡的到期日和还剩几天，算过几次看得到全部记录；昵称能直接改，
                 密码能自己换（先验旧密码），退出登录也收在这一页。
                 每个页面的导航最右边多了「我的」，后面那个小点绿的表示会员有效。
@@ -945,7 +980,6 @@
       <a href="menu-admin.html">菜单管理</a>
       <a href="members.html">会员管理</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -953,6 +987,6 @@
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
 </script>
-<script src="assets/whoami.js?v=1"></script>
+<script src="assets/whoami.js?v=2"></script>
 </body>
 </html>
