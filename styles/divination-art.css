@@ -1,0 +1,571 @@
+/* ============================================================
+   慢岛 · 占卜页的氛围
+   divination.css 管结构，这一份只管「感觉」：
+     zhouyi.html  → 宣纸、墨、朱印（中式）
+     tarot.html   → 夜蓝、星点、金线（西式）
+   两份都只加在 body 的 class 上，不影响别的页面。
+   ============================================================ */
+
+/* ============================================================
+   一、周易 · 中式
+   ============================================================ */
+
+body.is-zhouyi {
+  background-color: #f7f1e3;
+  background-image:
+    radial-gradient(ellipse 70% 46% at 14% 4%, rgba(198, 123, 78, 0.10), transparent 62%),
+    radial-gradient(ellipse 60% 44% at 88% 96%, rgba(107, 127, 94, 0.10), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(122, 96, 58, 0.022) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(122, 96, 58, 0.022) 0 1px, transparent 1px 5px);
+  background-attachment: fixed;
+}
+
+body.is-zhouyi .div-page {
+  max-width: 780px;
+}
+
+body.is-zhouyi .div-card {
+  background: #fffdf7;
+  border-color: #e6dcc6;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+/* 页头：一条细细的朱线收尾 */
+.zy-hero {
+  position: relative;
+  padding-top: 6px;
+}
+
+.zy-hero::after {
+  content: '';
+  display: block;
+  width: 76px;
+  height: 1px;
+  margin: 24px auto 0;
+  background: linear-gradient(90deg, transparent, #a8402f 22%, #a8402f 78%, transparent);
+  opacity: 0.55;
+}
+
+/* 朱印：四格小印，慢 / 岛 / 问 / 卦 */
+.zy-seal {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 2px;
+  padding: 4px 5px;
+  margin: 0 0 20px;
+  border: 1.5px solid #a8402f;
+  border-radius: 2px;
+  color: #a8402f;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1.1;
+  letter-spacing: 0;
+  transform: rotate(-4deg);
+  opacity: 0.82;
+  user-select: none;
+}
+
+.zy-seal i {
+  font-style: normal;
+  display: block;
+  text-align: center;
+}
+
+.zy-hero.is-result .zy-seal {
+  display: none;
+}
+
+/* ---------- 摇卦台 ---------- */
+
+.zy-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 32px 0 8px;
+}
+
+.zy-coins {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.zy-coin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border: 1px solid #b08d5b;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #f6e7c6, #dcbf8e 62%, #c4a26c);
+  color: #6b4f28;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), 0 2px 7px rgba(120, 90, 40, 0.18);
+  transition: transform 0.36s ease, background 0.3s ease, color 0.3s ease;
+}
+
+/* 内圈 */
+.zy-coin::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(120, 90, 40, 0.28);
+  border-radius: 50%;
+}
+
+/* 花面：旧钱的颜色，偏青，跟字面分得开 */
+.zy-coin.is-yin {
+  background: radial-gradient(circle at 34% 26%, #e9e5d3, #c3bda5 62%, #a8a28d);
+  border-color: #9a9480;
+  color: #57533f;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 2px 7px rgba(90, 88, 70, 0.18);
+}
+
+.zy-coin.is-flying {
+  transform: rotateX(720deg) translateY(-6px);
+}
+
+.zy-last {
+  margin: 18px 0 0;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: #8a7f6a;
+  font-variant-numeric: tabular-nums;
+}
+
+.zy-building {
+  width: 148px;
+  gap: 9px;
+  margin: 20px auto 0;
+}
+
+.zy-building .hex-line {
+  height: 10px;
+  gap: 12px;
+}
+
+.zy-building .hex-line.is-empty {
+  background: rgba(122, 96, 58, 0.14);
+  opacity: 1;
+}
+
+.zy-stage .toss-count {
+  margin-top: 16px;
+  color: #8a7f6a;
+}
+
+.zy-stage .toss-count b {
+  font-weight: 500;
+  color: #a8402f;
+}
+
+/* ---------- 摇卦方式 ---------- */
+
+.zy-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 24px 0 4px;
+}
+
+.zy-mode {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid #e3d9c4;
+  border-radius: 10px;
+  background: #fbf7ec;
+  font-family: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.zy-mode:hover { border-color: #cbb99a; }
+
+.zy-mode.is-on {
+  border-color: #a8402f;
+  background: #fdf1e7;
+  color: var(--ink);
+}
+
+.zy-mode em {
+  display: block;
+  margin-top: 4px;
+  font-style: normal;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #9a9186;
+}
+
+.zy-mode.is-on em { color: #a8724f; }
+
+/* ---------- 摇卦按钮 / 复位 ---------- */
+
+.zy-toss {
+  background: #a8402f;
+  border-color: #a8402f;
+  letter-spacing: 0.16em;
+}
+
+.zy-toss:hover {
+  background: #8d3323;
+  border-color: #8d3323;
+}
+
+.zy-under {
+  position: relative;
+}
+
+.zy-reset {
+  display: block;
+  margin: 16px auto 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px dashed #b9ad97;
+  background: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: #8a7f6a;
+  cursor: pointer;
+}
+
+.zy-reset:hover { color: #a8402f; border-bottom-color: #a8402f; }
+
+/* ---------- 装裱：结果那一块 ---------- */
+
+.zy-plate {
+  position: relative;
+  margin: 0 0 26px;
+  padding: 34px 18px 26px;
+  border: 1px solid #e3d8c0;
+  background:
+    linear-gradient(#fffdf8, #fdf7ea);
+  text-align: center;
+}
+
+.zy-plate::before,
+.zy-plate::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #c67b4e;
+  opacity: 0.45;
+}
+
+.zy-plate::before {
+  top: 9px;
+  left: 9px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.zy-plate::after {
+  right: 9px;
+  bottom: 9px;
+  border-top: 0;
+  border-left: 0;
+}
+
+/* 卦象：居中、放大 */
+.hex-fig.is-hero {
+  width: clamp(160px, 44vw, 236px);
+  gap: clamp(9px, 2.2vw, 14px);
+  margin: 0 auto 26px;
+}
+
+.hex-fig.is-hero .hex-line {
+  height: clamp(10px, 2.6vw, 16px);
+  gap: clamp(12px, 3vw, 20px);
+  border-radius: 3px;
+}
+
+.hex-fig.is-hero .hex-line.is-yin b { border-radius: 3px; }
+
+.zy-name {
+  margin: 6px 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: #2b2722;
+}
+
+.zy-subline {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
+.zy-tri {
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: #9a9186;
+}
+
+body.is-zhouyi .div-quote {
+  border-left-color: #a8402f;
+  background: #fbf5e8;
+  font-size: 16px;
+}
+
+/* 动爻小标签 */
+.zy-mvs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.zy-mv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid #e3c9b0;
+  border-radius: 999px;
+  background: #fdf3e9;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #a8402f;
+}
+
+.zy-mv em {
+  font-style: normal;
+  font-size: 11px;
+  color: #b8875f;
+}
+
+/* 长白话：多段，行距松一点 */
+.zy-plain .div-plain {
+  font-size: 14.5px;
+  line-height: 2.1;
+  color: #4a443c;
+}
+
+.zy-plain .div-plain + .div-plain {
+  margin-top: 14px;
+}
+
+/* 变卦那块也用宣纸配色 */
+body.is-zhouyi .div-card.is-bian {
+  background: #fbf7ec;
+  border-style: dashed;
+  border-color: #ddd0b6;
+}
+
+body.is-zhouyi .div-card.is-bian h2 {
+  font-size: 22px;
+}
+
+@media (max-width: 520px) {
+  .zy-modes { grid-template-columns: 1fr; }
+
+  .zy-coin { width: 52px; height: 52px; font-size: 17px; }
+
+  .zy-coins { gap: 12px; }
+}
+
+/* ============================================================
+   二、塔罗 · 西式
+   ============================================================ */
+
+body.is-tarot {
+  --bg: #14121c;
+  --bg-warm: #1d1a28;
+  --ink: #f1ead9;
+  --ink-soft: #c8bfae;
+  --ink-faint: #8b8378;
+  --line: #322d40;
+  --card: #191725;
+  --moss: #c9a45e;
+  --moss-deep: #e3c17c;
+  --clay: #c9a45e;
+  --clay-soft: #4b3f5c;
+
+  background-color: #14121c;
+  background-image:
+    radial-gradient(ellipse 60% 42% at 16% 6%, rgba(201, 164, 94, 0.12), transparent 60%),
+    radial-gradient(ellipse 60% 46% at 84% 94%, rgba(103, 86, 160, 0.16), transparent 62%),
+    radial-gradient(1.2px 1.2px at 34px 46px, rgba(255, 246, 220, 0.50), transparent),
+    radial-gradient(1px 1px at 96px 18px, rgba(255, 246, 220, 0.34), transparent),
+    radial-gradient(1.5px 1.5px at 14px 98px, rgba(255, 246, 220, 0.28), transparent);
+  background-size: auto, auto, 150px 150px, 150px 150px, 150px 150px;
+  background-attachment: fixed;
+}
+
+body.is-tarot .div-page {
+  max-width: 900px;
+}
+
+body.is-tarot .site-header {
+  border-bottom-color: #2a2638;
+}
+
+body.is-tarot .div-card {
+  background: linear-gradient(180deg, #1b1927, #171522);
+  border: 1px solid #363045;
+  box-shadow: inset 0 0 0 1px rgba(201, 164, 94, 0.12);
+}
+
+body.is-tarot .div-kicker,
+body.is-tarot .div-kicker a {
+  color: #b9a071;
+  letter-spacing: 0.26em;
+}
+
+body.is-tarot .div-hero h1 {
+  color: #f6efdd;
+  letter-spacing: 0.12em;
+}
+
+body.is-tarot .div-lede {
+  color: #bdb4a3;
+}
+
+/* 一条金线收页头 */
+body.is-tarot .div-hero::after {
+  content: '';
+  display: block;
+  width: 120px;
+  height: 1px;
+  margin: 26px auto 0;
+  background: linear-gradient(90deg, transparent, rgba(201, 164, 94, 0.7), transparent);
+}
+
+/* 牌阵选择 */
+body.is-tarot .tarot-spread {
+  background: #171522;
+  border-color: #363045;
+}
+
+body.is-tarot .tarot-spread.is-on {
+  border-color: #c9a45e;
+  background: #201c2e;
+  box-shadow: inset 0 0 0 1px rgba(201, 164, 94, 0.25);
+}
+
+/* 牌背 */
+body.is-tarot .tarot-back {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(201, 164, 94, 0.22), transparent 62%),
+    repeating-linear-gradient(45deg, #241f33 0 6px, #201c2d 6px 12px);
+  border: 1px solid #4a4160;
+  box-shadow: inset 0 0 0 3px #1b1826, inset 0 0 0 4px rgba(201, 164, 94, 0.35);
+}
+
+body.is-tarot .tarot-back-mark { color: #c9a45e; }
+
+/* 牌面卡片：金框 */
+body.is-tarot .tarot-card {
+  background: #191624;
+  border: 1px solid #3a3348;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+body.is-tarot .tarot-img {
+  border: 1px solid rgba(201, 164, 94, 0.4);
+  box-shadow: 0 0 0 4px #14121c, 0 0 0 5px rgba(201, 164, 94, 0.22);
+}
+
+body.is-tarot .tarot-pos {
+  color: #b9a071;
+  letter-spacing: 0.2em;
+}
+
+body.is-tarot .tarot-name { color: #f6efdd; }
+body.is-tarot .tarot-en { color: #8b8378; }
+
+body.is-tarot .tarot-orient {
+  border-color: #4a4160;
+  color: #c8bfae;
+}
+
+body.is-tarot .tarot-orient.is-rev {
+  border-color: #c9a45e;
+  color: #e3c17c;
+}
+
+body.is-tarot .tarot-kw { color: #a99c7e; }
+
+body.is-tarot .tarot-text {
+  color: #cfc6b4;
+  line-height: 2.05;
+}
+
+body.is-tarot .tarot-text p { margin: 0 0 12px; }
+body.is-tarot .tarot-text p:last-child { margin-bottom: 0; }
+
+body.is-tarot .tarot-tip {
+  border-top: 1px solid #302b3e;
+  color: #b9a071;
+}
+
+body.is-tarot .tarot-locked {
+  border: 1px dashed #4a4160;
+  color: #8b8378;
+}
+
+body.is-tarot .div-input {
+  background: #14121c;
+  border-color: #363045;
+  color: #f1ead9;
+}
+
+body.is-tarot .div-input:focus { border-color: #c9a45e; }
+body.is-tarot .div-input::placeholder { color: #6b6459; }
+
+body.is-tarot .div-btn {
+  background: transparent;
+  border-color: #c9a45e;
+  color: #e3c17c;
+  letter-spacing: 0.16em;
+}
+
+body.is-tarot .div-btn:hover {
+  background: #c9a45e;
+  border-color: #c9a45e;
+  color: #14121c;
+}
+
+body.is-tarot .div-btn.is-ghost {
+  border-color: #4a4160;
+  color: #c8bfae;
+}
+
+body.is-tarot .div-btn.is-ghost:hover {
+  background: #241f33;
+  border-color: #4a4160;
+  color: #f1ead9;
+}
+
+body.is-tarot .div-hint,
+body.is-tarot .div-footnote {
+  color: #7d7669;
+}
+
+body.is-tarot .div-label { color: #a99c7e; }
+
+body.is-tarot .site-footer {
+  border-top-color: #2a2638;
+}
+
+body.is-tarot .footer-links a { color: #8b8378; }
+body.is-tarot .footer-links a:hover { color: #c9a45e; }
+
+body.is-tarot .div-card.is-bian h2,
+body.is-tarot h2 { color: #f6efdd; }
+
+body.is-tarot .join-box,
+body.is-tarot .div-quote {
+  background: #171522;
+  border-color: #363045;
+}
