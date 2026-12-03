@@ -1,13 +1,13 @@
 /**
- * 慢岛 · 导航上的「我是谁」小点
+ * 慢岛 · 导航右上角那个「登录 / 我的」
  *
- * 每个页面的导航里都有一个「我的」。这个脚本只做一件事：
- * 在那个链接后面点一个小点。
- *   偏暖的（clay）＝登录了，还不是会员
- *   绿的（moss）  ＝会员有效
+ * 每个页面的导航最后都有一个 .nav-auth。这个脚本只做一件事：
+ *   没登录  → 显示「登录」，点到 login.html
+ *   登录了  → 显示「我的」（或者你的名字），点到 member.html
+ *             后面点一个小点：偏暖＝登录了还不是会员，绿＝会员有效
  *
  * 它不发任何请求，也不依赖别的脚本，只读本地已经存好的东西：
- *   mandao_acct_v1   上次「我的」页面查到的账户摘要
+ *   mandao_acct_v1    上次会员页查到的账户摘要
  *   mandao_session_v1 单机模式的登录记录
  * 所以后端挂了、断网了，导航也不会卡住或者闪一下。
  * 首页这种连 shop-core 都没加载的页面也能正常显示。
@@ -18,7 +18,6 @@
   var ACCT_KEY = 'mandao_acct_v1';     // 与 assets/backend.js 里的同一个键
   var SHOP_SESSION = 'mandao_session_v1';
   var SHOP_MEMBER = 'mandao_member_v1';
-  var DONE = 'data-who';
 
   function ls(key) {
     try {
@@ -33,6 +32,7 @@
     return {
       on: true,
       member: active,
+      name: a.name || '',
       label: active
         ? '会员有效' + (a.expires_at ? ' · 至 ' + String(a.expires_at).slice(0, 10) : '')
         : (a.name ? '已登录 · ' + a.name : '已登录')
@@ -54,7 +54,7 @@
 
     // ③ 后端说了登录着，但还没查过资料
     if (B && typeof B.loggedIn === 'function' && B.loggedIn()) {
-      return { on: true, member: false, label: '已登录' };
+      return { on: true, member: false, name: '', label: '已登录' };
     }
 
     // ④ 退回单机模式
@@ -64,6 +64,7 @@
       return {
         on: true,
         member: !!m.active,
+        name: m.name || '',
         label: m.active ? '会员有效' : '已登录'
       };
     }
@@ -71,41 +72,54 @@
     return null;
   }
 
-  function links() {
-    return document.querySelectorAll(
-      '.site-nav a[href="account.html"], .footer-links a[href="account.html"]'
-    );
+  /** 文字单独放一个 span，免得改文案时把后面的小点冲掉 */
+  function ensureText(el) {
+    var t = el.querySelector('.nav-auth-text');
+    if (t) return t;
+
+    Array.prototype.slice.call(el.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) el.removeChild(n);
+    });
+
+    t = document.createElement('span');
+    t.className = 'nav-auth-text';
+    el.insertBefore(t, el.firstChild);
+    return t;
   }
 
   function paint() {
     var who = pick();
-    var all = links();
+    var el = document.querySelector('.site-nav .nav-auth') ||
+             document.querySelector('.nav-auth');
+    if (!el) return;
+
+    var label = ensureText(el);
+    var dot = el.querySelector('.who-dot');
 
     if (!who || !who.on) {
-      // 退出登录之后把点收回去
-      Array.prototype.forEach.call(all, function (a) {
-        var dot = a.querySelector('.who-dot');
-        if (dot) dot.parentNode.removeChild(dot);
-        a.removeAttribute(DONE);
-        a.removeAttribute('title');
-        a.removeAttribute('aria-label');
-      });
+      el.setAttribute('href', 'login.html');
+      label.textContent = '登录';
+      el.classList.remove('is-in', 'is-member');
+      el.removeAttribute('title');
+      el.removeAttribute('aria-label');
+      if (dot) dot.parentNode.removeChild(dot);
       return;
     }
 
-    Array.prototype.forEach.call(all, function (a) {
-      a.setAttribute(DONE, '1');
-      a.setAttribute('title', who.label);
-      a.setAttribute('aria-label', '我的 · ' + who.label);
+    el.setAttribute('href', 'member.html');
+    label.textContent = who.name || '我的';
+    el.classList.add('is-in');
+    el.classList.toggle('is-member', !!who.member);
 
-      var dot = a.querySelector('.who-dot');
-      if (!dot) {
-        dot = document.createElement('i');
-        dot.setAttribute('aria-hidden', 'true');
-        a.appendChild(dot);
-      }
-      dot.className = 'who-dot' + (who.member ? ' is-member' : '');
-    });
+    el.setAttribute('title', who.label);
+    el.setAttribute('aria-label', '会员 · ' + who.label);
+
+    if (!dot) {
+      dot = document.createElement('i');
+      dot.setAttribute('aria-hidden', 'true');
+      el.appendChild(dot);
+    }
+    dot.className = 'who-dot' + (who.member ? ' is-member' : '');
   }
 
   if (document.readyState === 'loading') {
@@ -114,7 +128,7 @@
     paint();
   }
 
-  // 「我的」页查到资料后会派一个事件过来，这时候把点换成会员色
+  // 会员页查到资料后会派一个事件过来，这时候把点换成会员色
   global.addEventListener('mandao:account', paint);
 
 })(window);
