@@ -32,7 +32,6 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </header>
@@ -50,7 +49,6 @@
       <a href="member.html">会员</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于慢岛</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -78,7 +76,7 @@
     if (/^[a-z0-9._-]+\.html(\?[^#]*)?$/i.test(raw)) next = raw;
   } catch (e) {}
 
-  function go() { location.href = next || 'account.html'; }
+  function go() { location.href = next || 'member.html'; }
 
   function render() {
     if (!B || !B.configured) {
@@ -141,7 +139,7 @@
       '</section>' +
       '<section class="div-card">' +
         '<div class="div-actions" style="margin-top:0">' +
-          '<a class="div-btn" href="' + D.esc(next || 'account.html') + '">' +
+          '<a class="div-btn" href="' + D.esc(next || 'member.html') + '">' +
             (next ? '继续' : '去「我的」看看') + '</a>' +
           '<a class="div-btn is-ghost" href="divination.html">去占卜</a>' +
           '<button class="div-btn is-ghost" id="out" type="button">退出登录</button>' +
@@ -245,6 +243,6 @@
   render();
 })();
 </script>
-<script src="assets/whoami.js?v=1"></script>
+<script src="assets/whoami.js?v=2"></script>
 </body>
 </html>
