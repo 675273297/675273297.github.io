@@ -10,8 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles/global.css">
 <link rel="stylesheet" href="styles/divination.css">
+<link rel="stylesheet" href="styles/divination-art.css?v=1">
 </head>
-<body>
+<body class="is-zhouyi">
 
 <header class="site-header">
   <div class="wrap">
@@ -32,7 +33,7 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
+      <a class="nav-auth" href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -50,7 +51,6 @@
       <a href="member.html">会员</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于慢岛</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -70,24 +70,45 @@
 
   var app = document.getElementById('app');
 
+  var AUTO_KEY = 'mandao_zy_auto_v1';
+  var LINE_NAME = { 6: '老阴', 7: '少阳', 8: '少阴', 9: '老阳' };
+
   var state = {
     step: 0,          // 已摇几爻
     lines: [],        // 自下而上的 6/7/8/9
+    faces: [],        // 最后一爻落定的三枚（3=字，2=花）
     question: '',
     result: null,
-    tossing: false
+    tossing: false,
+    auto: readAuto()
   };
 
   var BY_BIN = {};
   HEX.forEach(function (h) { BY_BIN[h.bin] = h; });
 
+  /* ---------- 偏好 ---------- */
+
+  function readAuto() {
+    try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function saveAuto(on) {
+    state.auto = on;
+    try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (e) {}
+  }
+
   /* ---------- 摇卦算法 ---------- */
 
-  /** 三枚铜钱：正面（字）3，背面 2。总和 6/7/8/9 */
+  /** 三枚铜钱：字面 3，花面 2。总和 6/7/8/9 */
   function toss() {
+    var faces = [];
     var sum = 0;
-    for (var i = 0; i < 3; i++) sum += Math.random() < 0.5 ? 3 : 2;
-    return sum;
+    for (var i = 0; i < 3; i++) {
+      var yang = Math.random() < 0.5;
+      faces.push(yang ? 3 : 2);
+      sum += yang ? 3 : 2;
+    }
+    return { sum: sum, faces: faces };
   }
 
   function isYang(v) { return v === 7 || v === 9; }
@@ -104,7 +125,6 @@
   }
 
   function lineLabel(v, i) {
-    // 初/二/三/四/五/上
     var pos = ['初', '二', '三', '四', '五', '上'][i];
     var yinYang = isYang(v) ? '九' : '六';
     if (i === 0) return '初' + yinYang;
@@ -112,10 +132,24 @@
     return yinYang + pos;
   }
 
-  /* ---------- 渲染 ---------- */
+  /** 白话里用 \n 分段，这里拆成多段，读长文不累 */
+  function plainHtml(s) {
+    var parts = String(s || '').split(/\n+/).filter(function (x) { return x.trim(); });
+    if (!parts.length) return '<p class="div-plain"></p>';
+    return parts.map(function (p) {
+      return '<p class="div-plain">' + D.esc(p) + '</p>';
+    }).join('');
+  }
 
+  function seal() {
+    return '<span class="zy-seal" aria-hidden="true">' +
+      '<i>慢</i><i>岛</i><i>问</i><i>卦</i></span>';
+  }
+
+  /* ---------- 画 ---------- */
+
+  /** bin: 自下而上的 6 位；moving: 动爻下标数组 */
   function hexRows(bin, moving) {
-    // bin 是自下而上的 6 位；画的时候最上面那爻在最前
     var rows = '';
     for (var i = 5; i >= 0; i--) {
       var yang = bin.charAt(i) === '1';
@@ -130,60 +164,78 @@
     return rows;
   }
 
-  function levelClass(level) {
-    if (!level) return '';
-    if (level.indexOf('大吉') >= 0) return 'is-good';
-    if (level.indexOf('吉') >= 0) return 'is-good';
-    if (level.indexOf('凶') >= 0) return 'is-bad';
-    return 'is-mid';
-  }
-
-  function renderIntro() {
-    var me = D.me();
-    var left = 6 - state.step;
-
-    var coins = '';
-    for (var c = 0; c < 3; c++) coins += '<span class="coin" data-coin="' + c + '">乾</span>';
-
-    var done = '';
+  function buildingRows() {
+    var rows = '';
     for (var i = 5; i >= 0; i--) {
       var v = state.lines[i];
       if (v == null) {
-        done += '<i class="hex-line is-empty"></i>';
+        rows += '<i class="hex-line is-empty"></i>';
       } else {
-        done += '<i class="hex-line ' + (isYang(v) ? 'is-yang' : 'is-yin') +
-                (isMoving(v) ? ' is-moving' : '') + '">' + (isYang(v) ? '' : '<b></b><b></b>') + '</i>';
+        rows += '<i class="hex-line ' + (isYang(v) ? 'is-yang' : 'is-yin') +
+                (isMoving(v) ? ' is-moving' : '') + '">' +
+                (isYang(v) ? '' : '<b></b><b></b>') + '</i>';
       }
+    }
+    return rows;
+  }
+
+  function levelClass(level) {
+    if (!level) return '';
+    if (level.indexOf('凶') >= 0) return 'is-bad';
+    if (level.indexOf('吉') >= 0) return 'is-good';
+    return 'is-mid';
+  }
+
+  /* ---------- 摇卦界面 ---------- */
+
+  function renderIntro() {
+    var me = D.me();
+
+    var coins = '';
+    for (var c = 0; c < 3; c++) {
+      var f = state.faces[c];
+      coins += '<span class="zy-coin' + (f ? (f === 3 ? ' is-yang' : ' is-yin') : '') +
+        '" data-coin="' + c + '">' + (f ? (f === 3 ? '字' : '花') : '') + '</span>';
     }
 
     app.innerHTML =
-      '<section class="div-hero is-tight">' +
+      '<section class="div-hero is-tight zy-hero">' +
+        seal() +
         '<p class="div-kicker"><a href="divination.html">占卜</a> · 周易</p>' +
         '<h1>摇六次，问一卦</h1>' +
         '<p class="div-lede">心里只想一件事，想清楚再摇。摇的时候别有杂念，' +
           '也别摇完不满意再摇一遍——同一个问题，只问一次。</p>' +
       '</section>' +
 
-      '<section class="div-card">' +
+      '<section class="div-card zy-desk">' +
         '<label class="div-label" for="q">想问什么（可以留空，但写下来更准）</label>' +
         '<input class="div-input" id="q" type="text" maxlength="60" ' +
           'placeholder="比如：这个月要不要把营业时间改到晚上十点" value="' + D.esc(state.question) + '">' +
 
-        '<div class="div-tossrow">' +
-          '<div class="coins">' + coins + '</div>' +
-          '<div class="tossing">' +
-            '<div class="hex-fig is-building">' + done + '</div>' +
-            '<p class="toss-count">' + (state.step === 0 ? '还没开始' :
-              (left > 0 ? '已摇 ' + state.step + ' 爻，还差 ' + left + ' 爻' : '六爻已满')) + '</p>' +
-          '</div>' +
+        '<div class="zy-modes" role="group" aria-label="摇卦方式">' +
+          '<button class="zy-mode' + (state.auto ? '' : ' is-on') + '" type="button" data-mode="manual">' +
+            '一爻一爻摇<em>每摇一次停一下，心里跟着走</em></button>' +
+          '<button class="zy-mode' + (state.auto ? ' is-on' : '') + '" type="button" data-mode="auto">' +
+            '一次摇完<em>点一下，六爻自己走完</em></button>' +
         '</div>' +
 
-        '<button class="div-btn is-wide" id="toss" type="button"' +
-          (state.step >= 6 ? ' disabled' : '') + '>' +
-          (state.step === 0 ? '摇第一爻' : state.step >= 6 ? '六爻已成' : '摇下一爻') + '</button>' +
+        '<div class="zy-stage">' +
+          '<div class="zy-coins">' + coins + '</div>' +
+          '<p class="zy-last" id="lastLine">' + lastLineText() + '</p>' +
+          '<div class="hex-fig is-building zy-building" id="building">' + buildingRows() + '</div>' +
+          '<p class="toss-count" id="tossCount">' + countText() + '</p>' +
+        '</div>' +
 
-        '<p class="div-hint">三枚铜钱，正面记三、背面记二。三枚加起来：' +
-          '六是老阴、七是少阳、八是少阴、九是老阳。老阴老阳会变，所以有变卦。</p>' +
+        '<button class="div-btn is-wide zy-toss" id="toss" type="button"' +
+          (state.step >= 6 ? ' disabled' : '') + '>' +
+          tossLabel() + '</button>' +
+
+        '<div class="zy-under">' +
+          '<button class="zy-reset" type="button" id="reset"' +
+            (state.step > 0 && state.step < 6 ? '' : ' style="display:none"') + '>从头再摇</button>' +
+          '<p class="div-hint">三枚铜钱：字面记三，花面记二。三枚加起来——' +
+            '六是老阴、七是少阳、八是少阴、九是老阳。老阴老阳会变，所以有变卦。</p>' +
+        '</div>' +
       '</section>' +
 
       '<p class="div-footnote">' + (me.active ? '你是会员，摇完可以看完整解读。' :
@@ -192,30 +244,122 @@
     var input = document.getElementById('q');
     input.addEventListener('input', function () { state.question = input.value; });
 
+    Array.prototype.forEach.call(app.querySelectorAll('[data-mode]'), function (b) {
+      b.addEventListener('click', function () {
+        if (state.tossing) return;
+        saveAuto(b.getAttribute('data-mode') === 'auto');
+        renderIntro();
+      });
+    });
+
     document.getElementById('toss').addEventListener('click', onToss);
+
+    var reset = document.getElementById('reset');
+    if (reset) {
+      reset.addEventListener('click', function () {
+        state.step = 0;
+        state.lines = [];
+        state.faces = [];
+        renderIntro();
+      });
+    }
+  }
+
+  function countText() {
+    var left = 6 - state.step;
+    if (state.step === 0) return '还没开始';
+    if (left > 0) return '已摇 <b>' + state.step + '</b> 爻，还差 <b>' + left + '</b> 爻';
+    return '六爻已满';
+  }
+
+  function lastLineText() {
+    if (!state.step) return '三枚铜钱，随手一掷';
+    var v = state.lines[state.lines.length - 1];
+    var f = state.faces.map(function (x) { return x === 3 ? '字' : '花'; }).join(' · ');
+    return f + '　→　' + LINE_NAME[v] + '（' + v + '）';
+  }
+
+  function tossLabel() {
+    if (state.step >= 6) return '六爻已成';
+    if (state.step === 0) return state.auto ? '一次摇完六爻' : '摇第一爻';
+    return state.auto ? '继续摇完' : '摇下一爻';
+  }
+
+  /** 只更新摇卦区，不整页重画，动画才不会被打断 */
+  function paintStage() {
+    var fig = document.getElementById('building');
+    if (fig) fig.innerHTML = buildingRows();
+
+    var t = document.getElementById('tossCount');
+    if (t) t.innerHTML = countText();
+
+    var last = document.getElementById('lastLine');
+    if (last) last.innerHTML = lastLineText();
+
+    var btn = document.getElementById('toss');
+    if (btn) {
+      btn.textContent = tossLabel();
+      btn.disabled = state.tossing || state.step >= 6;
+    }
+
+    var reset = document.getElementById('reset');
+    if (reset) {
+      reset.style.display = (state.step > 0 && state.step < 6 && !state.tossing) ? '' : 'none';
+    }
+  }
+
+  function paintCoins() {
+    var coins = app.querySelectorAll('.zy-coin');
+    Array.prototype.forEach.call(coins, function (c, i) {
+      var f = state.faces[i];
+      c.classList.remove('is-flying');
+      c.classList.toggle('is-yang', f === 3);
+      c.classList.toggle('is-yin', f === 2);
+      c.textContent = f === 3 ? '字' : (f === 2 ? '花' : '');
+    });
+  }
+
+  /** 摇一爻：铜钱转一下，落下后画到卦上 */
+  function tossOne(done) {
+    var coins = app.querySelectorAll('.zy-coin');
+    Array.prototype.forEach.call(coins, function (c) { c.classList.add('is-flying'); });
+
+    var btn = document.getElementById('toss');
+    if (btn) btn.disabled = true;
+
+    setTimeout(function () {
+      var r = toss();
+      state.faces = r.faces;
+      state.lines.push(r.sum);
+      state.step += 1;
+      paintCoins();
+      paintStage();
+      if (done) done();
+    }, 380);
   }
 
   function onToss() {
     if (state.tossing || state.step >= 6) return;
     state.tossing = true;
 
-    var coins = app.querySelectorAll('.coin');
-    coins.forEach(function (c) { c.classList.add('is-flying'); });
+    if (!state.auto) {
+      tossOne(function () {
+        state.tossing = false;
+        if (state.step >= 6) finish();
+        else paintStage();
+      });
+      return;
+    }
 
-    document.getElementById('toss').disabled = true;
-
-    setTimeout(function () {
-      var v = toss();
-      state.lines.push(v);
-      state.step++;
-      state.tossing = false;
-
+    // 自动：一口气摇到底，每爻之间留一点余味
+    (function next() {
       if (state.step >= 6) {
+        state.tossing = false;
         finish();
-      } else {
-        renderIntro();
+        return;
       }
-    }, 520);
+      tossOne(function () { setTimeout(next, 170); });
+    })();
   }
 
   function finish() {
@@ -227,33 +371,44 @@
     var moving = [];
     for (var i = 0; i < 6; i++) if (isMoving(lines[i])) moving.push(i);
 
+    if (!ben) {
+      app.innerHTML = '<p class="div-footnote">这一卦没对上号，重新摇一次试试。</p>';
+      return;
+    }
+
     state.result = { ben: ben, bian: bian, moving: moving, lines: lines.slice() };
 
     D.record({
       kind: 'zhouyi',
       question: state.question,
-      summary: (ben ? ben.title : '') +
+      summary: ben.title +
         (moving.length && bian && bian.n !== ben.n ? ' 之 ' + bian.title : ''),
-      payload: { lines: lines.slice(), ben: ben && ben.n, bian: bian && bian.n, moving: moving }
+      payload: { lines: lines.slice(), ben: ben.n, bian: bian && bian.n, moving: moving }
     });
 
     renderResult();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  /* ---------- 结果 ---------- */
 
   function renderResult() {
     var r = state.result;
     var ben = r.ben, bian = r.bian, moving = r.moving;
     var me = D.me();
     var hasChange = moving.length > 0 && bian && bian.n !== ben.n;
+    var benBin = ben.bin;
 
-    var movingText = moving.map(function (i) {
-      return lineLabel(r.lines[i], i) + '（' + (r.lines[i] === 9 ? '老阳' : '老阴') + '）';
-    }).join('、');
+    var movingChips = moving.map(function (i) {
+      return '<span class="zy-mv">' + D.esc(lineLabel(r.lines[i], i)) +
+        '<em>' + (r.lines[i] === 9 ? '老阳' : '老阴') + '</em></span>';
+    }).join('');
 
     var yaoHtml = '';
     if (moving.length) {
-      yaoHtml = '<div class="div-sub">' +
-        '<h3>动爻 · ' + D.esc(movingText) + '</h3>' +
+      yaoHtml = '<div class="div-sub zy-yao">' +
+        '<h3>动爻 · 这几爻会变</h3>' +
+        '<div class="zy-mvs">' + movingChips + '</div>' +
         moving.map(function (i) {
           var y = (ben.yao && ben.yao[i]) || {};
           return '<div class="div-yao">' +
@@ -265,46 +420,49 @@
     }
 
     var memberBlock = me.active
-      ? '<div class="div-sub is-plain"><h3>白话</h3><p>' + D.esc(ben.plain) + '</p></div>' +
-        '<div class="div-sub is-plain"><h3>宜 / 忌</h3><p>' + D.esc(ben.advice) + '</p></div>'
+      ? '<div class="div-sub is-plain zy-plain"><h3>白话</h3>' + plainHtml(ben.plain) + '</div>' +
+        '<div class="div-sub is-plain"><h3>宜 / 忌</h3><p class="div-advice">' + D.esc(ben.advice) + '</p></div>'
       : D.joinHtml('这一卦的白话、宜忌，还有变卦怎么看，join 了才看得到。');
 
     var bianBlock = '';
     if (hasChange) {
-      bianBlock = '<section class="div-card is-bian">' +
+      bianBlock = '<section class="div-card is-bian zy-bian">' +
         '<div class="div-card-head">' +
           '<div class="hex-fig is-small">' + hexRows(bian.bin, null) + '</div>' +
           '<div>' +
-            '<p class="div-eyebrow">变卦</p>' +
+            '<p class="div-eyebrow">变卦 · 第 ' + bian.n + ' 卦</p>' +
             '<h2>' + D.esc(bian.title) + '</h2>' +
             '<p class="div-subline">' + D.esc((bian.keywords || []).join(' · ')) + '</p>' +
           '</div>' +
         '</div>' +
         (me.active
-          ? '<p class="div-plain">' + D.esc(bian.plain) + '</p>' +
+          ? '<p class="div-plain">' + D.esc(String(bian.plain || '').replace(/\n+/g, ' ')) + '</p>' +
             '<p class="div-advice">' + D.esc(bian.advice) + '</p>'
           : D.joinHtml('变卦专门看事情往哪儿走，这段是会员的。')) +
       '</section>';
     }
 
     app.innerHTML =
-      '<section class="div-hero is-tight">' +
+      '<section class="div-hero is-tight zy-hero is-result">' +
         '<p class="div-kicker"><a href="divination.html">占卜</a> · 周易</p>' +
-        '<h1>这一卦</h1>' +
-        (state.question ? '<p class="div-lede">问的是：' + D.esc(state.question) + '</p>' : '') +
+        (state.question
+          ? '<p class="div-lede">问的是：' + D.esc(state.question) + '</p>'
+          : '<p class="div-lede">六爻已成。</p>') +
       '</section>' +
 
-      '<section class="div-card is-hex">' +
-        '<div class="div-card-head">' +
-          '<div class="hex-fig">' + hexRows(ben.bin, moving) + '</div>' +
-          '<div class="div-card-title">' +
-            '<p class="div-eyebrow">本卦 · 第 ' + ben.n + ' 卦</p>' +
-            '<h2>' + D.esc(ben.title) + '</h2>' +
-            '<p class="div-subline">' +
-              '<span class="div-level ' + levelClass(ben.level) + '">' + D.esc(ben.level) + '</span>' +
-              '<span class="div-kw">' + D.esc((ben.keywords || []).join(' · ')) + '</span>' +
-            '</p>' +
-          '</div>' +
+      '<section class="div-card is-hex zy-result">' +
+        '<div class="zy-plate">' +
+          seal() +
+          '<div class="hex-fig is-hero" aria-label="本卦卦象">' + hexRows(benBin, moving) + '</div>' +
+          '<p class="div-eyebrow">本卦 · 第 ' + ben.n + ' 卦</p>' +
+          '<h1 class="zy-name">' + D.esc(ben.title) + '</h1>' +
+          '<p class="div-subline zy-subline">' +
+            '<span class="div-level ' + levelClass(ben.level) + '">' + D.esc(ben.level) + '</span>' +
+            '<span class="div-kw">' + D.esc((ben.keywords || []).join(' · ')) + '</span>' +
+          '</p>' +
+          '<p class="zy-tri">上卦 ' + D.esc((ben.upper || {}).name || '') + ' · ' +
+            D.esc((ben.upper || {}).img || '') + '　下卦 ' +
+            D.esc((ben.lower || {}).name || '') + ' · ' + D.esc((ben.lower || {}).img || '') + '</p>' +
         '</div>' +
 
         '<blockquote class="div-quote">' + D.esc(ben.guaCi) + '</blockquote>' +
@@ -317,7 +475,7 @@
           (ben.daXiang ? '<h4>大象传</h4><p>' + D.esc(ben.daXiang) + '</p>' : '') +
           (ben.tuanCi ? '<h4>彖传</h4><p>' + D.esc(ben.tuanCi) + '</p>' : '') +
           '<h4>六爻</h4>' +
-          (ben.yao || []).map(function (y, k) {
+          (ben.yao || []).map(function (y) {
             return '<p class="div-yaoline">' + D.esc(y.t) +
               (y.x ? '<span>象曰：' + D.esc(y.x) + '</span>' : '') + '</p>';
           }).join('') +
@@ -331,11 +489,13 @@
         '<a class="div-btn is-ghost" href="divination.html">回占卜</a>' +
       '</div>' +
 
-      '<p class="div-footnote">同一件事不要反复摇。摇到不满意的答案，通常是那个答案离你的打算太远。</p>';
+      '<p class="div-footnote">同一件事不要反复摇。摇到不满意的答案，' +
+        '通常是那个答案离你的打算太远。</p>';
 
     document.getElementById('again').addEventListener('click', function () {
       state.step = 0;
       state.lines = [];
+      state.faces = [];
       state.result = null;
       renderIntro();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -353,6 +513,6 @@
   D.init(renderIntro);
 })();
 </script>
-<script src="assets/whoami.js?v=1"></script>
+<script src="assets/whoami.js?v=2"></script>
 </body>
 </html>
