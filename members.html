@@ -31,7 +31,7 @@
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
+      <a class="nav-auth" href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -50,7 +50,6 @@
       <a href="members.html">会员管理</a>
       <a href="menu-admin.html">菜单管理</a>
       <a href="manual.html">使用手册</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -463,7 +462,7 @@
         '这一页只给角色是「店家」的账号看。</p>' +
         '<button class="submit-btn" type="button" id="switchBtn" ' +
           'style="width:100%;margin-top:22px">换一个账号</button>' +
-        '<p class="gate-note"><a href="account.html">去「我的」看看</a></p>';
+        '<p class="gate-note"><a href="member.html">去「我的」看看</a></p>';
     } else {
       body = '<h1>没连上</h1>' +
         '<p>' + esc(view.err || '云端没回应') + '</p>' +
@@ -905,6 +904,6 @@
   boot();
 })();
 </script>
-<script src="assets/whoami.js?v=1"></script>
+<script src="assets/whoami.js?v=2"></script>
 </body>
 </html>
