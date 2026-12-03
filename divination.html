@@ -32,7 +32,7 @@
       <a href="divination.html" aria-current="page">占卜</a>
       <a href="about.html">关于</a>
       <a href="member.html">会员</a>
-      <a href="account.html">我的</a>
+      <a class="nav-auth" href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -50,7 +50,6 @@
       <a href="member.html">会员</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于慢岛</a>
-      <a href="account.html">我的</a>
     </nav>
   </div>
 </footer>
@@ -72,12 +71,12 @@
 
     var who;
     if (me.active) {
-      who = '<a class="div-chip is-on" style="text-decoration:none" href="account.html">' +
+      who = '<a class="div-chip is-on" style="text-decoration:none" href="member.html">' +
         D.esc(me.cardNo || '会员') +
         (me.expiresAtText ? ' · 至 ' + D.esc(me.expiresAtText) : ' · 有效期内') +
         '</a>';
     } else if (me.loggedIn) {
-      who = '<a class="div-chip" style="text-decoration:none" href="account.html">' +
+      who = '<a class="div-chip" style="text-decoration:none" href="member.html">' +
         D.esc(me.name || '岛民') + ' · 还没开卡</a>';
     } else {
       who = '<a class="div-chip" style="text-decoration:none" href="login.html?next=divination.html">' +
@@ -133,14 +132,14 @@
             '</ul>' +
             (me.loggedIn
               ? '<p class="div-footnote" style="margin-top:14px">' +
-                  '上面的只存在这台设备上。<a href="account.html">在「我的」里看全部记录 →</a></p>'
+                  '上面的只存在这台设备上。<a href="member.html">在「我的」里看全部记录 →</a></p>'
               : '') +
           '</section>'
         : (me.loggedIn
             ? '<section class="div-history">' +
                 '<div class="div-sec-head"><h2>你问过的</h2></div>' +
                 '<p class="div-footnote" style="margin:0">' +
-                  '记录都在 <a href="account.html">「我的」</a> 那一页。</p>' +
+                  '记录都在 <a href="member.html">「我的」</a> 那一页。</p>' +
               '</section>'
             : '')) +
 
@@ -174,6 +173,6 @@
   D.init(render);
 })();
 </script>
-<script src="assets/whoami.js?v=1"></script>
+<script src="assets/whoami.js?v=2"></script>
 </body>
 </html>
