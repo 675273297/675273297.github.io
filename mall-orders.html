@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的订单 · 岛上小铺 · 慢岛生活</title>
+<meta name="description" content="岛上小铺订单：看状态、补填付款单号、查快递单号、取兑换码与长文。">
+<meta name="theme-color" content="#faf7f2">
+<link rel="canonical" href="https://mandao.life/mall-orders.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/shop.css">
+<link rel="stylesheet" href="styles/mall.css?v=2">
+</head>
+<body class="mall-page">
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 38.5c3.2 2.4 6.4 2.4 9.6 0s6.4-2.4 9.6 0 6.4 2.4 9.6 0" stroke="var(--moss)" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 26v-6M24 24.5c-2.1 0-3.4-1.3-3.4-3.2M24 22.6c1.7 0 2.8-1 2.8-2.6" stroke="var(--moss)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="order.html">堂食点单</a>
+      <a href="mall.html">小铺</a>
+      <a href="explore.html">探索</a>
+      <a href="divination.html">占卜</a>
+      <a href="about.html">关于</a>
+      <a class="nav-auth" href="login.html">登录</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="section" style="padding-top:clamp(24px,4vw,40px)">
+    <div class="wrap">
+      <div class="mall-crumb"><a href="mall.html">岛上小铺</a> · 我的订单</div>
+      <div id="root" class="mall-loading">正在打开…</div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活 · 岛上小铺</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="mall.html">小铺</a>
+      <a href="mall-cart.html">购物车</a>
+      <a href="order.html">堂食点单</a>
+      <a href="about.html">关于</a>
+    </nav>
+  </div>
+</footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/backend.js"></script>
+<script src="assets/whoami.js"></script>
+<script src="assets/shop-config.js"></script>
+<script src="assets/shop-pay.js"></script>
+<script src="assets/mall.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+
+  var M = window.MandaoMall;
+  var B = window.MandaoBackend;
+  var root = document.getElementById('root');
+  var orders = [];
+  var ents = [];
+
+  function gate() {
+    root.className = '';
+    root.innerHTML = '' +
+      '<div class="gate">' +
+        '<h1>先登录，才看得到你的单子</h1>' +
+        '<p>订单跟着手机号走，换设备也不会丢。</p>' +
+        '<a class="btn" href="login.html?next=mall-orders.html">登录 / 注册</a>' +
+        '<p class="gate-note">还没买过？<a href="mall.html">去小铺逛逛</a></p>' +
+      '</div>';
+  }
+
+  function dateText(s) {
+    if (!s) return '';
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return String(s).slice(0, 16).replace('T', ' ');
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+           ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function entFor(slug) {
+    for (var i = 0; i < ents.length; i++) if (ents[i].slug === slug) return ents[i];
+    return null;
+  }
+
+  function itemsHtml(o) {
+    return (o.items || []).map(function (it) {
+      var ent = it.kind === 'virtual' ? entFor(it.slug) : null;
+      var extra = '';
+
+      if (ent) {
+        if (ent.code) {
+          extra = '<div class="ent-code">兑换码：' + M.esc(ent.code) + '</div>';
+        }
+        if (ent.text_body) {
+          extra = '<div class="ent-text">' + M.md(ent.text_body) + '</div>';
+        }
+      }
+
+      return '<div class="order-line">' +
+               '<span><b>' + M.esc(it.title) + '</b> × ' + it.qty + '</span>' +
+               '<span>¥' + M.yuan(it.amount_fen) + '</span>' +
+             '</div>' +
+             (extra ? '<div class="ent">' + extra + '</div>' : '');
+    }).join('');
+  }
+
+  function card(o) {
+    var canPay = o.status === 'unpaid';
+    var canCancel = o.status === 'unpaid' || o.status === 'claimed';
+    var shipLine = o.ship_method === 'express'
+      ? '快递寄出 · ' + M.esc(o.receiver_name) + ' ' + M.esc(o.receiver_phone) +
+        '<br>' + M.esc(o.receiver_addr)
+      : (o.ship_method === 'pickup' ? '到店自提（凭订单号取）' : '虚拟商品，无需收货');
+
+    return '' +
+      '<div class="order-card" data-no="' + M.esc(o.order_no) + '">' +
+        '<div class="order-head">' +
+          '<span class="order-no">' + M.esc(o.order_no) + '</span>' +
+          '<span class="order-no">' + dateText(o.created_at) + '</span>' +
+          '<span class="order-status ' + M.statusClass(o.status) + '">' + M.statusText(o.status) + '</span>' +
+        '</div>' +
+        itemsHtml(o) +
+        '<div class="order-meta">' +
+          '合计 ¥' + M.yuan(o.total_fen) + ' · ' + shipLine +
+          (o.tracking_no ? '<br>快递：' + M.esc(o.tracking_co || '') + ' ' + M.esc(o.tracking_no) : '') +
+          (o.proof ? '<br>你填的单号：' + M.esc(o.proof) : '') +
+          (o.remark ? '<br>备注：' + M.esc(o.remark) : '') +
+        '</div>' +
+        '<div class="order-actions">' +
+          (canPay ? '<button class="mini-btn is-main" type="button" data-act="pay">去付款 / 填单号</button>' : '') +
+          (canCancel ? '<button class="mini-btn is-danger" type="button" data-act="cancel">取消这单</button>' : '') +
+        '</div>' +
+      '</div>';
+  }
+
+  function paint() {
+    var box = orders.length ? orders.map(card).join('') : '';
+    var entBlock = '';
+
+    if (ents.length) {
+      entBlock = '<div class="panel" style="margin-top:26px"><h2>我拿到的东西</h2>';
+      ents.forEach(function (e) {
+        entBlock += '<div class="ent"><b>' + M.esc(e.title) + '</b>' +
+          (e.code ? '<div class="ent-code">兑换码：' + M.esc(e.code) + '</div>' : '') +
+          (e.text_body ? '<div class="ent-text">' + M.md(e.text_body) + '</div>' : '') +
+          '</div>';
+      });
+      entBlock += '</div>';
+    }
+
+    root.className = '';
+    root.innerHTML =
+      (orders.length ? box : '<div class="mall-empty">还没有订单。<br><br><a class="btn" href="mall.html">去小铺逛逛</a></div>') +
+      entBlock;
+  }
+
+  function load() {
+    root.className = 'mall-loading';
+    root.textContent = '正在打开…';
+
+    Promise.all([M.myOrders(), M.myEntitlements()]).then(function (r) {
+      orders = r[0] || [];
+      ents = r[1] || [];
+      paint();
+    }).catch(function (e) {
+      root.className = 'mall-empty';
+      root.textContent = (e && e.message) || '打不开订单，稍后再试';
+    });
+  }
+
+  root.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+
+    var cardEl = b.closest('.order-card');
+    var no = cardEl && cardEl.getAttribute('data-no');
+    if (!no) return;
+
+    var act = b.getAttribute('data-act');
+
+    if (act === 'cancel') {
+      if (!confirm('确定要取消 ' + no + ' 这一单吗？')) return;
+      M.cancelOrder(no).then(load).catch(function (e) {
+        alert((e && e.message) || '取消失败');
+      });
+      return;
+    }
+
+    if (act === 'pay') {
+      var o = null;
+      orders.forEach(function (x) { if (x.order_no === no) o = x; });
+      if (!o) return;
+
+      if (!window.MandaoPay) {
+        // 没有付款弹层就退回最朴素的办法
+        var code = prompt('付好了吗？把付款单号（微信/支付宝账单里的交易单号）填进来：');
+        if (!code) return;
+        M.claimPaid(no, code).then(function () {
+          alert('单号收到了，等店家确认');
+          load();
+        }).catch(function (e) { alert((e && e.message) || '提交失败'); });
+        return;
+      }
+
+      window.MandaoPay.open({
+        title: '岛上小铺 · 付款',
+        amountText: M.yuan(o.total_fen),
+        subtitle: '订单 ' + o.order_no,
+        onSubmitProof: function (code) {
+          return M.claimPaid(o.order_no, code).then(function () {
+            return { ok: true, msg: '单号收到了' };
+          });
+        },
+        onDone: function () { load(); }
+      });
+    }
+  });
+
+  if (!B || !B.loggedIn()) {
+    gate();
+    return;
+  }
+
+  B.ensureSession().then(function (s) {
+    if (!s) { gate(); return; }
+    load();
+  });
+})();
+</script>
+</body>
+</html>
