@@ -77,6 +77,30 @@
     });
   }
 
+  /** 这个错是不是「登录凭证过期了」 */
+  function tokenExpired(e) {
+    return !!e && (e.status === 401 ||
+      /JWT expired|invalid JWT|jwt malformed|token is expired/i.test(e.message || ''));
+  }
+
+  /**
+   * 带着会话发请求的兜底：一旦报「登录过期」，先续一次期再重试；
+   * 续不上（refresh_token 也废了）就把本地会话清掉，**退回匿名**再试一次。
+   *
+   * 这么做是因为：浏览商品、看菜单这些接口本来匿名就能读，
+   * 但浏览器里存着一个过期令牌时，Supabase 会直接 401，页面就整块打不开了。
+   */
+  function withSessionRetry(run) {
+    return run().catch(function (e) {
+      if (!tokenExpired(e) || !readSession()) throw e;
+      return ensureSession().catch(function () { return null; }).then(function (s) {
+        // 续不上就把本地的会话和账户摘要一起清掉，导航立刻回到「登录」
+        if (!s) { saveSession(null); cacheAccount(null); }
+        return run();
+      });
+    });
+  }
+
   function auth(path, body, extraHeaders) {
     return fetch(BASE + '/auth/v1/' + path, {
       method: 'POST',
@@ -87,11 +111,13 @@
 
   function rest(path, opts) {
     opts = opts || {};
-    return fetch(BASE + '/rest/v1/' + path, {
-      method: opts.method || 'GET',
-      headers: authHeaders(opts.headers),
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    }).then(parse).then(function (data) {
+    return withSessionRetry(function () {
+      return fetch(BASE + '/rest/v1/' + path, {
+        method: opts.method || 'GET',
+        headers: authHeaders(opts.headers),
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      }).then(parse);
+    }).then(function (data) {
       if (opts.minimal) return data;
       return data;
     });
@@ -99,11 +125,13 @@
 
   /** 调数据库里的函数（rpc） */
   function rpc(fn, args) {
-    return fetch(BASE + '/rest/v1/rpc/' + fn, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(args || {})
-    }).then(parse);
+    return withSessionRetry(function () {
+      return fetch(BASE + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(args || {})
+      }).then(parse);
+    });
   }
 
   /** 这个函数在库里还不存在？（还没跑对应的 SQL 补丁） */
