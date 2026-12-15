@@ -941,6 +941,9 @@
               <code>update public.profiles set role = 'admin' where phone = '你的手机号';</code></li>
             <li><strong>码池空了</strong>：确认收款时会先发一个「待补码-订单号」占位，
               补码之后把那个权益里的码改掉就行。</li>
+            <li><strong>顾客说页面一大片空白 / 写着 JWT expired</strong>：他的登录凭证过期了。
+              现在脚本会自动续期一次；续不上就把过期记录清掉、按未登录重新读一遍，页面照常能看。
+              如果他自己浏览器还卡着旧缓存，让他强制刷新（Ctrl+F5）。</li>
             <li><strong>顾客说看不到单</strong>：让他先登录同一手机号；订单跟着账号走，不跟设备走。</li>
           </ul>
         </section>
