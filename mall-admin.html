@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小铺后台 · 慢岛生活</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf7f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/mall.css?v=2">
+</head>
+<body class="mall-page">
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 38.5c3.2 2.4 6.4 2.4 9.6 0s6.4-2.4 9.6 0 6.4 2.4 9.6 0" stroke="var(--moss)" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 26v-6M24 24.5c-2.1 0-3.4-1.3-3.4-3.2M24 22.6c1.7 0 2.8-1 2.8-2.6" stroke="var(--moss)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="mall.html">小铺</a>
+      <a href="mall-admin.html" aria-current="page">小铺后台</a>
+      <a class="nav-auth" href="login.html">登录</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="section" style="padding-top:clamp(24px,4vw,40px)">
+    <div class="wrap">
+      <div class="admin-head">
+        <h1>小铺后台</h1>
+        <span class="section-note" style="color:var(--ink-faint);font-size:13px">分类、商品、订单、发货，都在这儿</span>
+      </div>
+
+      <div id="msg"></div>
+
+      <div class="admin-tabs" id="tabs" hidden>
+        <button class="admin-tab is-on" type="button" data-tab="overview">概览</button>
+        <button class="admin-tab" type="button" data-tab="categories">分类</button>
+        <button class="admin-tab" type="button" data-tab="products">商品</button>
+        <button class="admin-tab" type="button" data-tab="orders">订单</button>
+      </div>
+
+      <div id="root" class="mall-loading">正在打开…</div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活 · 小铺后台</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="mall.html">去小铺</a>
+      <a href="member.html">我的</a>
+    </nav>
+  </div>
+</footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/backend.js"></script>
+<script src="assets/whoami.js"></script>
+<script src="assets/mall.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+
+  var M = window.MandaoMall;
+  var B = window.MandaoBackend;
+
+  var root = document.getElementById('root');
+  var elMsg = document.getElementById('msg');
+  var elTabs = document.getElementById('tabs');
+
+  var tab = 'overview';
+  var stats = null;
+  var cats = [];
+  var prods = [];
+  var orders = [];
+  var codesLeft = {};
+  var filter = { status: '', q: '' };
+  var editing = null;     // 正在编辑的分类 / 商品
+
+  /* ---------- 小工具 ---------- */
+
+  function say(text, kind) {
+    elMsg.innerHTML = text
+      ? '<div class="mall-tip ' + (kind === 'err' ? 'is-err' : 'is-warn') + '">' + M.esc(text) + '</div>'
+      : '';
+  }
+
+  function dateText(s) {
+    if (!s) return '';
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return String(s).slice(0, 16).replace('T', ' ');
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function gate(html) {
+    elTabs.hidden = true;
+    root.className = '';
+    root.innerHTML = '<div class="gate">' + html + '</div>';
+  }
+
+  /* ---------- 概览 ---------- */
+
+  function paintOverview() {
+    var s = stats || {};
+    root.className = '';
+    root.innerHTML = '' +
+      '<div class="stat-grid">' +
+        '<div class="stat"><div class="stat-n' + (s.to_confirm ? ' is-warn' : '') + '">' + (s.to_confirm || 0) + '</div><div class="stat-l">待处理（未付 / 待确认）</div></div>' +
+        '<div class="stat"><div class="stat-n' + (s.to_ship ? ' is-warn' : '') + '">' + (s.to_ship || 0) + '</div><div class="stat-l">待发货（快递）</div></div>' +
+        '<div class="stat"><div class="stat-n">' + (s.today || 0) + '</div><div class="stat-l">今天的新单</div></div>' +
+        '<div class="stat"><div class="stat-n">¥' + M.yuan(s.total_fen || 0) + '</div><div class="stat-l">累计成交</div></div>' +
+        '<div class="stat"><div class="stat-n">' + (s.products_on_sale || 0) + '</div><div class="stat-l">在架商品</div></div>' +
+      '</div>' +
+      '<div class="mall-tip">' +
+        '收到付款单号后，去「订单」里核对到账，点「确认收款」：虚拟商品会立刻发码 / 发长文，实物再填快递单号就完成发货。' +
+      '</div>';
+  }
+
+  /* ---------- 分类 ---------- */
+
+  function catOptions(selected) {
+    var html = '<option value="">（不分类）</option>';
+    cats.forEach(function (c) {
+      html += '<option value="' + M.esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
+              M.esc(c.name) + (c.visible ? '' : '（隐藏）') + '</option>';
+    });
+    return html;
+  }
+
+  function paintCategories() {
+    var c = editing && editing.type === 'category' ? editing.data : null;
+
+    root.className = '';
+    root.innerHTML = '' +
+      '<div class="panel" style="margin-bottom:20px">' +
+        '<h2>' + (c ? '改这个分类' : '新增一个分类') + '</h2>' +
+        '<div class="form-grid">' +
+          '<div class="field"><label for="cName">名称</label>' +
+            '<input id="cName" type="text" maxlength="20" value="' + M.esc(c ? c.name : '') + '" placeholder="比如：茶与食"></div>' +
+          '<div class="field"><label for="cSlug">代号（英文，可不填）</label>' +
+            '<input id="cSlug" type="text" maxlength="30" value="' + M.esc(c ? c.slug : '') + '" placeholder="tea"></div>' +
+          '<div class="field"><label for="cSort">排序（小的在前）</label>' +
+            '<input id="cSort" type="number" value="' + (c ? c.sort : 10) + '"></div>' +
+          '<div class="field"><label for="cNote">一句话说明（可不填）</label>' +
+            '<input id="cNote" type="text" maxlength="60" value="' + M.esc(c ? c.note : '') + '"></div>' +
+          '<div class="field"><label>前台显示</label>' +
+            '<label class="switch"><input id="cVisible" type="checkbox"' + (!c || c.visible ? ' checked' : '') + '> 显示在小铺分类条上</label></div>' +
+        '</div>' +
+        '<div class="row-actions" style="margin-top:16px">' +
+          '<button class="btn-sm is-main" type="button" id="cSave">' + (c ? '保存' : '加上去') + '</button>' +
+          (c ? '<button class="btn-sm" type="button" id="cCancel">不改了</button>' : '') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="table-wrap"><table class="admin-table">' +
+        '<thead><tr><th>名称</th><th>代号</th><th>排序</th><th>前台</th><th>商品数</th><th></th></tr></thead>' +
+        '<tbody>' + (cats.length ? cats.map(function (x) {
+          return '<tr>' +
+            '<td><b>' + M.esc(x.name) + '</b>' + (x.note ? '<div style="font-size:12px;color:var(--ink-faint)">' + M.esc(x.note) + '</div>' : '') + '</td>' +
+            '<td>' + M.esc(x.slug) + '</td>' +
+            '<td>' + x.sort + '</td>' +
+            '<td>' + (x.visible ? '显示' : '<span style="color:var(--ink-faint)">隐藏</span>') + '</td>' +
+            '<td>' + (x.count || 0) + '</td>' +
+            '<td><div class="row-actions">' +
+              '<button class="mini-btn" type="button" data-act="cat-edit" data-id="' + x.id + '">改</button>' +
+              '<button class="mini-btn" type="button" data-act="cat-toggle" data-id="' + x.id + '" data-on="' + (x.visible ? '1' : '0') + '">' + (x.visible ? '隐藏' : '显示') + '</button>' +
+              '<button class="mini-btn is-danger" type="button" data-act="cat-del" data-id="' + x.id + '">删</button>' +
+            '</div></td>' +
+          '</tr>';
+        }).join('') : '<tr><td colspan="6" style="color:var(--ink-faint)">还没有分类。先加一个吧。</td></tr>') + '</tbody>' +
+      '</table></div>';
+
+    var save = document.getElementById('cSave');
+    save.addEventListener('click', function () {
+      var body = {
+        id: c ? c.id : '',
+        name: (document.getElementById('cName').value || '').trim(),
+        slug: (document.getElementById('cSlug').value || '').trim(),
+        sort: parseInt(document.getElementById('cSort').value, 10) || 0,
+        note: (document.getElementById('cNote').value || '').trim(),
+        visible: document.getElementById('cVisible').checked
+      };
+      if (!body.name) { say('分类要有个名字', 'err'); return; }
+
+      save.disabled = true;
+      M.admin.saveCategory(body).then(function () {
+        say('分类保存好了');
+        editing = null;
+        loadAll();
+      }).catch(function (e) {
+        save.disabled = false;
+        say((e && e.message) || '保存失败', 'err');
+      });
+    });
+
+    var cancel = document.getElementById('cCancel');
+    if (cancel) cancel.addEventListener('click', function () {
+      editing = null;
+      paintCategories();
+    });
+  }
+
+  /* ---------- 商品 ---------- */
+
+  function paintProducts() {
+    var p = editing && editing.type === 'product' ? editing.data : null;
+    var isVirtual = p ? p.kind === 'virtual' : false;
+
+    root.className = '';
+    root.innerHTML = '' +
+      '<div class="panel" style="margin-bottom:20px">' +
+        '<h2>' + (p ? '改这个商品' : '新增商品') + '</h2>' +
+        '<div class="form-grid">' +
+          '<div class="field span-2"><label for="pTitle">商品名</label>' +
+            '<input id="pTitle" type="text" maxlength="60" value="' + M.esc(p ? p.title : '') + '" placeholder="比如：慢岛 · 陈皮白茶（袋装）"></div>' +
+          '<div class="field"><label for="pSlug">代号（英文，可不填）</label>' +
+            '<input id="pSlug" type="text" maxlength="40" value="' + M.esc(p ? p.slug : '') + '" placeholder="chenpi-white-tea"></div>' +
+          '<div class="field"><label for="pCat">分类</label>' +
+            '<select id="pCat">' + catOptions(p ? p.category_id : '') + '</select></div>' +
+          '<div class="field"><label for="pKind">性质</label>' +
+            '<select id="pKind">' +
+              '<option value="physical"' + (!isVirtual ? ' selected' : '') + '>实物（要寄 / 要自提）</option>' +
+              '<option value="virtual"' + (isVirtual ? ' selected' : '') + '>虚拟（发码 / 发长文）</option>' +
+            '</select></div>' +
+          '<div class="field"><label for="pDelivery">虚拟交付方式</label>' +
+            '<select id="pDelivery">' +
+              '<option value="code"' + (p && p.delivery === 'code' ? ' selected' : '') + '>兑换码</option>' +
+              '<option value="text"' + (p && p.delivery === 'text' ? ' selected' : '') + '>长文（付完直接看）</option>' +
+            '</select></div>' +
+          '<div class="field"><label for="pPrice">价格（元）</label>' +
+            '<input id="pPrice" type="text" inputmode="decimal" value="' + (p ? M.yuan(p.price_fen) : '') + '" placeholder="68"></div>' +
+          '<div class="field"><label for="pStock">库存（留空 = 不限量）</label>' +
+            '<input id="pStock" type="number" min="0" value="' + (p && p.stock !== null && p.stock !== undefined ? p.stock : '') + '"></div>' +
+          '<div class="field"><label for="pSort">排序（小的在前）</label>' +
+            '<input id="pSort" type="number" value="' + (p ? p.sort : 10) + '"></div>' +
+          '<div class="field span-2"><label for="pSub">一句话副标题（可不填）</label>' +
+            '<input id="pSub" type="text" maxlength="120" value="' + M.esc(p ? p.subtitle : '') + '"></div>' +
+          '<div class="field span-2"><label for="pCover">封面图地址（可填外链，也可传到自己图床）</label>' +
+            '<input id="pCover" type="text" value="' + M.esc(p ? p.cover_url : '') + '" placeholder="https://… 或留空"></div>' +
+          '<div class="field span-all"><label for="pDetail">详情（可用 **加粗**、空行分段、- 列表）</label>' +
+            '<textarea id="pDetail" rows="6">' + M.esc(p ? p.detail_md : '') + '</textarea></div>' +
+          '<div class="field span-all" id="pTextWrap" style="display:' + (p && p.delivery === 'text' ? 'block' : 'none') + '">' +
+            '<label for="pText">长文内容（付完款后对方看到的就是这段）</label>' +
+            '<textarea id="pText" rows="6">' + M.esc(p ? p.text_body : '') + '</textarea></div>' +
+          '<div class="field"><label>自提 / 快递</label>' +
+            '<label class="switch"><input id="pPickup" type="checkbox"' + (!p || p.pickup_ok ? ' checked' : '') + '> 可以到店自提</label>' +
+            '<label class="switch" style="margin-top:8px"><input id="pExpress" type="checkbox"' + (!p || p.express_ok ? ' checked' : '') + '> 可以快递</label></div>' +
+          '<div class="field"><label for="pFreight">运费说明（写文字，不自动算）</label>' +
+            '<input id="pFreight" type="text" maxlength="80" value="' + M.esc(p ? p.freight_note : '') + '" placeholder="满两件包邮，单件到付"></div>' +
+          '<div class="field"><label>上架</label>' +
+            '<label class="switch"><input id="pOnSale" type="checkbox"' + (!p || p.on_sale ? ' checked' : '') + '> 在小铺里卖</label></div>' +
+        '</div>' +
+        '<div class="row-actions" style="margin-top:16px">' +
+          '<button class="btn-sm is-main" type="button" id="pSave">' + (p ? '保存' : '上架') + '</button>' +
+          (p ? '<button class="btn-sm" type="button" id="pCancel">不改了</button>' : '') +
+        '</div>' +
+      '</div>' +
+
+      (p && p.delivery === 'code' ? (
+        '<div class="panel" style="margin-bottom:20px">' +
+          '<h2>这个商品的兑换码池</h2>' +
+          '<div class="mall-tip">一行一个码，粘贴进来就行；付款确认时自动分一个给顾客。</div>' +
+          '<div class="field"><textarea id="codeText" rows="5" placeholder="MD-XXXX-0001&#10;MD-XXXX-0002"></textarea></div>' +
+          '<button class="btn-sm" type="button" id="codeAdd">加进池子</button>' +
+        '</div>'
+      ) : '') +
+
+      '<div class="table-wrap"><table class="admin-table">' +
+        '<thead><tr><th>商品</th><th>分类</th><th>价格</th><th>性质</th><th>库存</th><th>在架</th><th></th></tr></thead>' +
+        '<tbody>' + (prods.length ? prods.map(function (x) {
+          var left = codesLeft[x.id];
+          return '<tr>' +
+            '<td><b>' + M.esc(x.title) + '</b><div style="font-size:12px;color:var(--ink-faint)">' + M.esc(x.slug) + '</div></td>' +
+            '<td>' + M.esc(x.category_name || '—') + '</td>' +
+            '<td>¥' + M.yuan(x.price_fen) + '</td>' +
+            '<td>' + (x.kind === 'virtual'
+              ? '虚拟 · ' + (x.delivery === 'code'
+                  ? '码（剩 ' + (left === undefined ? '?' : left) + '）'
+                  : '长文')
+              : '实物') + '</td>' +
+            '<td>' + (x.stock === null || x.stock === undefined ? '不限' : x.stock) + '</td>' +
+            '<td>' + (x.on_sale ? '在卖' : '<span style="color:var(--ink-faint)">下架</span>') + '</td>' +
+            '<td><div class="row-actions">' +
+              '<button class="mini-btn" type="button" data-act="prod-edit" data-id="' + x.id + '">改</button>' +
+              '<button class="mini-btn" type="button" data-act="prod-toggle" data-id="' + x.id + '" data-on="' + (x.on_sale ? '1' : '0') + '">' + (x.on_sale ? '下架' : '上架') + '</button>' +
+              '<a class="mini-btn" href="mall-item.html?slug=' + encodeURIComponent(x.slug) + '" target="_blank" rel="noopener">看</a>' +
+            '</div></td>' +
+          '</tr>';
+        }).join('') : '<tr><td colspan="7" style="color:var(--ink-faint)">还没有商品。加一个试试。</td></tr>') + '</tbody>' +
+      '</table></div>';
+
+    var kind = document.getElementById('pKind');
+    var delivery = document.getElementById('pDelivery');
+
+    kind.addEventListener('change', function () {
+      delivery.parentNode.style.display = kind.value === 'virtual' ? '' : 'none';
+    });
+    delivery.addEventListener('change', function () {
+      var w = document.getElementById('pTextWrap');
+      if (w) w.style.display = delivery.value === 'text' ? 'block' : 'none';
+    });
+    if (!p) delivery.parentNode.style.display = kind.value === 'virtual' ? '' : 'none';
+
+    var save = document.getElementById('pSave');
+    save.addEventListener('click', function () {
+      var isV = kind.value === 'virtual';
+      var body = {
+        id: p ? p.id : '',
+        title: (document.getElementById('pTitle').value || '').trim(),
+        slug: (document.getElementById('pSlug').value || '').trim(),
+        category_id: document.getElementById('pCat').value || '',
+        kind: kind.value,
+        delivery: isV ? delivery.value : 'none',
+        price_fen: M.fen(document.getElementById('pPrice').value),
+        stock: (document.getElementById('pStock').value || '').trim(),
+        sort: parseInt(document.getElementById('pSort').value, 10) || 0,
+        subtitle: (document.getElementById('pSub').value || '').trim(),
+        cover_url: (document.getElementById('pCover').value || '').trim(),
+        detail_md: document.getElementById('pDetail').value || '',
+        text_body: isV && delivery.value === 'text' ? (document.getElementById('pText').value || '') : '',
+        pickup_ok: document.getElementById('pPickup').checked,
+        express_ok: document.getElementById('pExpress').checked,
+        freight_note: (document.getElementById('pFreight').value || '').trim(),
+        on_sale: document.getElementById('pOnSale').checked
+      };
+
+      if (!body.title) { say('商品要有个名字', 'err'); return; }
+      if (!isV && !body.pickup_ok && !body.express_ok) {
+        say('实物至少要留「自提」或「快递」一种拿货方式', 'err');
+        return;
+      }
+
+      save.disabled = true;
+      M.admin.saveProduct(body).then(function () {
+        say('商品保存好了');
+        editing = null;
+        loadAll();
+      }).catch(function (e) {
+        save.disabled = false;
+        say((e && e.message) || '保存失败', 'err');
+      });
+    });
+
+    var cancel = document.getElementById('pCancel');
+    if (cancel) cancel.addEventListener('click', function () {
+      editing = null;
+      paintProducts();
+    });
+
+    var codeAdd = document.getElementById('codeAdd');
+    if (codeAdd) codeAdd.addEventListener('click', function () {
+      var text = document.getElementById('codeText').value || '';
+      if (!text.trim()) { say('先把码粘进来', 'err'); return; }
+      codeAdd.disabled = true;
+      M.admin.addCodes(p.id, text).then(function (r) {
+        codeAdd.disabled = false;
+        say('加进去 ' + ((r && r.added) || 0) + ' 个码');
+        loadAll();
+      }).catch(function (e) {
+        codeAdd.disabled = false;
+        say((e && e.message) || '加码失败', 'err');
+      });
+    });
+  }
+
+  /* ---------- 订单 ---------- */
+
+  var STATUS_TABS = [
+    { v: '', t: '全部' },
+    { v: 'claimed', t: '待确认' },
+    { v: 'unpaid', t: '待付款' },
+    { v: 'paid', t: '已收款' },
+    { v: 'shipped', t: '已发货' },
+    { v: 'done', t: '已完成' }
+  ];
+
+  function paintOrders() {
+    var head = '<div class="mall-search" style="margin-bottom:16px">' +
+      '<select id="oStatus" style="max-width:160px">' +
+        STATUS_TABS.map(function (s) {
+          return '<option value="' + s.v + '"' + (filter.status === s.v ? ' selected' : '') + '>' + s.t + '</option>';
+        }).join('') +
+      '</select>' +
+      '<input id="oQ" type="text" placeholder="订单号 / 手机号 / 收件人" value="' + M.esc(filter.q) + '">' +
+      '<button class="btn-sm" type="button" id="oGo">查</button>' +
+      '</div>';
+
+    var rows = orders.map(function (o) {
+      var acts = [];
+      if (o.status === 'unpaid' || o.status === 'claimed') {
+        acts.push('<button class="mini-btn is-main" type="button" data-act="confirm" data-id="' + o.id + '">确认收款</button>');
+      }
+      if (o.status === 'paid' && o.ship_method === 'express') {
+        acts.push('<button class="mini-btn is-main" type="button" data-act="ship" data-id="' + o.id + '">填快递单号</button>');
+      }
+      if (o.status === 'paid' || o.status === 'shipped') {
+        acts.push('<button class="mini-btn" type="button" data-act="done" data-id="' + o.id + '">标记完成</button>');
+      }
+      if (o.status === 'unpaid' || o.status === 'claimed' || o.status === 'paid' || o.status === 'shipped') {
+        acts.push('<button class="mini-btn is-danger" type="button" data-act="void" data-id="' + o.id + '">' +
+          (o.status === 'unpaid' || o.status === 'claimed' ? '取消' : '退款') + '</button>');
+      }
+
+      var items = (o.items || []).map(function (it) {
+        return M.esc(it.title) + ' × ' + it.qty;
+      }).join('<br>');
+
+      var meta = [];
+      if (o.ship_method === 'express') meta.push('快递：' + M.esc(o.receiver_name) + ' ' + M.esc(o.receiver_phone));
+      if (o.ship_method === 'express') meta.push(M.esc(o.receiver_addr));
+      if (o.ship_method === 'pickup') meta.push('到店自提');
+      if (o.tracking_no) meta.push('单号：' + M.esc(o.tracking_co || '') + ' ' + M.esc(o.tracking_no));
+      if (o.proof) meta.push('付款单号：' + M.esc(o.proof));
+      if (o.remark) meta.push('备注：' + M.esc(o.remark));
+
+      return '<tr>' +
+        '<td><b>' + M.esc(o.order_no) + '</b><div style="font-size:12px;color:var(--ink-faint)">' + dateText(o.created_at) + '</div></td>' +
+        '<td>' + M.esc(o.name || '') + '<div style="font-size:12px;color:var(--ink-faint)">' + M.esc(o.phone || '') + '</div></td>' +
+        '<td>' + items + '</td>' +
+        '<td>¥' + M.yuan(o.total_fen) + '</td>' +
+        '<td><span class="order-status ' + M.statusClass(o.status) + '">' + M.statusText(o.status) + '</span></td>' +
+        '<td style="font-size:12px;line-height:1.8">' + meta.join('<br>') + '</td>' +
+        '<td><div class="row-actions">' + acts.join('') + '</div></td>' +
+      '</tr>';
+    }).join('');
+
+    root.className = '';
+    root.innerHTML = head +
+      '<div class="table-wrap"><table class="admin-table">' +
+        '<thead><tr><th>订单</th><th>买家</th><th>东西</th><th>金额</th><th>状态</th><th>备注 / 收货</th><th>操作</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="7" style="color:var(--ink-faint)">这个筛选下没有订单。</td></tr>') + '</tbody>' +
+      '</table></div>';
+
+    document.getElementById('oGo').addEventListener('click', function () {
+      filter.status = document.getElementById('oStatus').value;
+      filter.q = (document.getElementById('oQ').value || '').trim();
+      loadOrders();
+    });
+    document.getElementById('oQ').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') document.getElementById('oGo').click();
+    });
+  }
+
+  /* ---------- 数据 ---------- */
+
+  function loadAll() {
+    say('');
+    return Promise.all([
+      M.admin.stats(),
+      M.admin.categories(),
+      M.admin.products(),
+      M.admin.codesLeft()
+    ]).then(function (r) {
+      stats = r[0] || {};
+      cats = r[1] || [];
+      prods = r[2] || [];
+      codesLeft = r[3] || {};
+      return loadOrders(true);
+    }).then(function () {
+      paint();
+    }).catch(function (e) {
+      say((e && e.message) || '后台打不开', 'err');
+      root.className = 'mall-empty';
+      root.textContent = '后台打不开：' + ((e && e.message) || '');
+    });
+  }
+
+  function loadOrders(skipPaint) {
+    return M.admin.orders(filter.status, filter.q).then(function (r) {
+      orders = r || [];
+      if (!skipPaint) paint();
+    });
+  }
+
+  function paint() {
+    elTabs.hidden = false;
+    Array.prototype.slice.call(elTabs.querySelectorAll('.admin-tab')).forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-tab') === tab);
+    });
+
+    if (tab === 'overview') paintOverview();
+    else if (tab === 'categories') paintCategories();
+    else if (tab === 'products') paintProducts();
+    else paintOrders();
+  }
+
+  /* ---------- 交互 ---------- */
+
+  elTabs.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.admin-tab');
+    if (!b) return;
+    tab = b.getAttribute('data-tab');
+    editing = null;
+    paint();
+    if (tab === 'orders') loadOrders();
+  });
+
+  root.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+
+    var act = b.getAttribute('data-act');
+    var id = b.getAttribute('data-id');
+
+    if (act === 'cat-edit') {
+      cats.forEach(function (c) { if (c.id === id) editing = { type: 'category', data: c }; });
+      paintCategories();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (act === 'cat-toggle') {
+      var on = b.getAttribute('data-on') === '1';
+      cats.forEach(function (c) {
+        if (c.id === id) {
+          M.admin.saveCategory({
+            id: c.id, name: c.name, slug: c.slug, note: c.note,
+            sort: c.sort, visible: !on
+          }).then(loadAll).catch(function (e) { say((e && e.message) || '改不动', 'err'); });
+        }
+      });
+      return;
+    }
+
+    if (act === 'cat-del') {
+      if (!confirm('删掉这个分类？分类下的商品会变成「不分类」。')) return;
+      M.admin.deleteCategory(id).then(function () {
+        say('分类删掉了');
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '删不掉', 'err'); });
+      return;
+    }
+
+    if (act === 'prod-edit') {
+      prods.forEach(function (p) { if (p.id === id) editing = { type: 'product', data: p }; });
+      paintProducts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (act === 'prod-toggle') {
+      var onSale = b.getAttribute('data-on') === '1';
+      M.admin.setProductSale(id, !onSale).then(function () {
+        say(!onSale ? '上架了' : '下架了');
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '改不动', 'err'); });
+      return;
+    }
+
+    if (act === 'confirm') {
+      if (!confirm('核对到账了吗？确认后虚拟商品会立刻发给对方。')) return;
+      M.admin.confirmPaid(id).then(function (r) {
+        say(r && r.already ? '这单已经确认过了' : '确认好了' + (r && r.granted ? '，发了 ' + r.granted + ' 份东西' : ''));
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '确认失败', 'err'); });
+      return;
+    }
+
+    if (act === 'ship') {
+      var co = prompt('快递公司（顺丰 / 中通 / 圆通 …）：', '顺丰');
+      if (co === null) return;
+      var no = prompt('快递单号：');
+      if (!no) return;
+      M.admin.ship(id, co, no).then(function () {
+        say('发货信息填好了');
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '填单号失败', 'err'); });
+      return;
+    }
+
+    if (act === 'done') {
+      M.admin.setStatus(id, 'done').then(function () {
+        say('标记完成了');
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '操作失败', 'err'); });
+      return;
+    }
+
+    if (act === 'void') {
+      var isRefund = b.textContent.indexOf('退款') >= 0;
+      var note = prompt((isRefund ? '退款原因' : '取消原因') + '（会记在订单备注里）：', '');
+      if (note === null) return;
+      if (!confirm('确定要' + (isRefund ? '退款' : '取消') + '吗？虚拟权益会收回。')) return;
+      M.admin.setStatus(id, isRefund ? 'refunded' : 'cancelled', note).then(function () {
+        say(isRefund ? '已标记退款' : '订单已取消');
+        loadAll();
+      }).catch(function (e) { say((e && e.message) || '操作失败', 'err'); });
+      return;
+    }
+  });
+
+  /* ---------- 进门 ---------- */
+
+  if (!B || !B.loggedIn()) {
+    gate('<h1>先登录店家账号</h1><p>小铺后台跟会员名册用同一个店家账号。</p>' +
+         '<a class="btn" href="login.html?next=mall-admin.html">去登录</a>');
+    return;
+  }
+
+  B.ensureSession().then(function (s) {
+    if (!s) {
+      gate('<h1>登录过期了</h1><p>重新登录一次就能进后台。</p>' +
+           '<a class="btn" href="login.html?next=mall-admin.html">去登录</a>');
+      return;
+    }
+    return B.isAdmin().then(function (ok) {
+      if (!ok) {
+        gate('<h1>这个账号不是店家</h1>' +
+             '<p>要进小铺后台，得是店家账号（profiles.role = admin）。</p>' +
+             '<p class="gate-note">在 Supabase SQL Editor 里跑：<br>' +
+             '<code>update public.profiles set role = &quot;admin&quot; where phone = &quot;你的手机号&quot;;</code></p>');
+        return;
+      }
+      loadAll();
+    });
+  }).catch(function (e) {
+    gate('<h1>打不开后台</h1><p>' + M.esc((e && e.message) || '') + '</p>');
+  });
+})();
+</script>
+</body>
+</html>
