@@ -27,7 +27,8 @@
 
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html">首页</a>
-      <a href="order.html">点单</a>
+      <a href="order.html">堂食点单</a>
+      <a href="mall.html">小铺</a>
       <a href="explore.html">探索</a>
       <a href="divination.html">占卜</a>
       <a href="about.html">关于</a>
@@ -63,7 +64,8 @@
         <a href="#data">九、数据存在哪</a>
         <a href="#files">十、文件结构</a>
         <a href="#limits">十一、已知限制</a>
-        <a href="#changelog">十二、变更记录</a>
+        <a href="#mall">十二、岛上小铺（商城）</a>
+        <a href="#changelog">十三、变更记录</a>
       </nav>
 
       <div class="doc-body">
@@ -106,6 +108,30 @@
                 <td><a href="members.html">会员管理</a></td>
                 <td><code>members.html</code></td>
                 <td>会员名册（云端）：开通、续费、停用、驳回、导出备份</td>
+                <td>你（店家账号登录）</td>
+              </tr>
+              <tr>
+                <td><a href="mall.html">小铺</a></td>
+                <td><code>mall.html</code></td>
+                <td>岛上小铺：分类条 + 商品列表，没登录也能逛</td>
+                <td>所有人</td>
+              </tr>
+              <tr>
+                <td><a href="mall-cart.html">小铺购物车</a></td>
+                <td><code>mall-cart.html</code></td>
+                <td>选自提 / 快递、填地址、生成订单、扫码付款</td>
+                <td>顾客</td>
+              </tr>
+              <tr>
+                <td><a href="mall-orders.html">小铺订单</a></td>
+                <td><code>mall-orders.html</code></td>
+                <td>看状态、补填付款单号、查快递、取兑换码与长文</td>
+                <td>顾客</td>
+              </tr>
+              <tr>
+                <td><a href="mall-admin.html">小铺后台</a></td>
+                <td><code>mall-admin.html</code></td>
+                <td>分类、商品、订单、确认收款、填快递单号</td>
                 <td>你（店家账号登录）</td>
               </tr>
               <tr>
@@ -758,6 +784,9 @@
               <tr><td><code>styles/divination-art.css</code></td><td>只管观感：周易的宣纸朱印、塔罗的夜蓝金线。只加在 body 的 class 上，不影响别的页</td></tr>
               <tr><td><code>styles/account.css</code></td><td>会员页「我的」那部分的样式（卡片、进度条、历史列表）</td></tr>
               <tr><td><code>assets/supabase-config.js</code></td><td>Supabase 地址和 publishable key（公开的，能见人）</td></tr>
+              <tr><td><code>assets/mall.js</code></td><td>小铺数据层：商品、分类、本地购物车、下单、我的订单、后台接口。和 <code>shop-core.js</code>（点单）是两套</td></tr>
+              <tr><td><code>styles/mall.css</code></td><td>小铺五个页面的样式，只加在 <code>body.mall-page</code> 上</td></tr>
+              <tr><td><code>tools/supabase-patch-4-mall.sql</code></td><td>小铺的建表脚本：六张 <code>mall_*</code> 表 + 接口 + 权限（跑一次）</td></tr>
               <tr><td><code>assets/backend.js</code></td><td>后端客户端：登录、账户、读写占卜记录、店家读名册，无依赖</td></tr>
               <tr><td><code>tools/supabase-patch-2.sql</code></td><td>占卜表的建表脚本</td></tr>
               <tr><td><code>styles/shop.css</code></td><td>点单、会员、后台的样式</td></tr>
@@ -837,11 +866,99 @@
         </section>
 
 <!-- ================= 12 ================= -->
+        <section class="doc-sec" id="mall">
+          <h2>十二、岛上小铺（商城）</h2>
+          <p>
+            小铺是跟堂食点单<strong>并行</strong>的一套东西：点单给店里那台平板用，小铺给外地人用。
+            两套各走各的，改一边不会弄坏另一边。
+          </p>
+
+          <h3 id="mall-pages">五个页面</h3>
+          <table>
+            <thead><tr><th>页面</th><th>地址</th><th>干什么</th></tr></thead>
+            <tbody>
+              <tr><td>小铺首页</td><td><code>mall.html</code></td><td>分类条 + 商品列表，没登录也能逛</td></tr>
+              <tr><td>商品详情</td><td><code>mall-item.html?slug=…</code></td><td>图文、价格、自提 / 快递说明、加入购物车</td></tr>
+              <tr><td>购物车 / 结算</td><td><code>mall-cart.html</code></td><td>选自提还是快递、填地址、生成订单、扫码付款</td></tr>
+              <tr><td>我的订单</td><td><code>mall-orders.html</code></td><td>看状态、补填付款单号、查快递单号、取兑换码和长文</td></tr>
+              <tr><td>小铺后台</td><td><code>mall-admin.html</code></td><td>分类、商品、订单、发货，店家账号才能进</td></tr>
+            </tbody>
+          </table>
+
+          <h3 id="mall-sql">开张前：跑一次 SQL（只这一次）</h3>
+          <p>
+            把仓库里的 <code>tools/supabase-patch-4-mall.sql</code> 整段粘到 Supabase 的 SQL Editor 里跑。
+            它会建 <code>mall_categories</code>、<code>mall_products</code>、<code>mall_orders</code>、
+            <code>mall_order_items</code>、<code>mall_entitlements</code>、<code>mall_codes</code> 六张表，
+            外加所有接口和权限，还会先塞三个分类（茶与食 / 数字小物 / 占卜解读），
+            名字和排序后台随时能改。整段可以重复跑，不会动已有数据。
+          </p>
+
+          <h3 id="mall-cat">加分类、加商品</h3>
+          <p>
+            打开 <a href="mall-admin.html">小铺后台</a>，用<strong>店家账号</strong>登录（跟会员名册同一个）。
+          </p>
+          <ul>
+            <li><strong>分类</strong>：名称、代号（英文，做网址用，可以不填）、排序、前台显示开关。
+              点「隐藏」前台就不出现，底下商品不会丢。</li>
+            <li><strong>商品</strong>：名字、分类、性质（实物 / 虚拟）、价格、库存（留空 = 不限量）、
+              封面图地址、详情、自提 / 快递开关、运费说明、上架开关、排序。</li>
+            <li><strong>虚拟商品的交付方式</strong>：<em>兑换码</em>（后台粘贴码池，付款确认时自动分一个）
+              或<em>长文</em>（把内容写进「长文内容」，付完款对方在「我的订单」里能直接看）。</li>
+          </ul>
+
+          <h3 id="mall-flow">接一单小铺订单</h3>
+          <ol>
+            <li>顾客下单后，订单是<strong>待付款</strong>，页面会显示收款码。</li>
+            <li>他付完把付款单号填上来，状态变<strong>待店家确认</strong>。</li>
+            <li>你到后台「订单」里核对到账，点<strong>确认收款</strong>：
+              虚拟商品当场发码 / 发长文；实物订单进入待发货。</li>
+            <li>实物打包寄出后点<strong>填快递单号</strong>，写快递公司和单号，顾客在自己订单页能看到。</li>
+            <li>东西到了，点<strong>标记完成</strong>。要退就点「退款」，虚拟权益会自动收回、码会放回池子。</li>
+          </ol>
+
+          <h3 id="mall-stock">库存与价格的规矩</h3>
+          <ul>
+            <li>金额<strong>以数据库为准</strong>：前端改价无效，下单时服务端重新算一遍。</li>
+            <li>填了库存的实物，<strong>下单就扣</strong>；订单取消或退款会加回去。留空的表示不限量、不扣。</li>
+            <li>运费不自动算，写在商品的「运费说明」里，靠文字讲清楚。</li>
+            <li>确认收款是<strong>幂等</strong>的：重复点不会重复发东西。</li>
+          </ul>
+
+          <h3 id="mall-data">数据在哪</h3>
+          <ul>
+            <li>商品、分类、订单、权益、码池：都在 Supabase，表名一律 <code>mall_</code> 开头。</li>
+            <li>购物车：还在顾客自己这台设备的浏览器里（<code>mandao_mall_cart_v1</code>），
+              登录下单后才进数据库。打开小铺或购物车时，会拿服务端的商品表对一遍：
+              已经下架 / 删掉的东西自动从车里拿出来，价格改了也换成新的。</li>
+            <li>收货信息会记在这台设备，下次填单省事；地址存在 <code>mandao_mall_addr_v1</code>。</li>
+          </ul>
+
+          <h3 id="mall-faq">可能碰上的</h3>
+          <ul>
+            <li><strong>「小铺还没开通」</strong>：SQL 补丁没跑，去跑一次。</li>
+            <li><strong>「这个账号不是店家」</strong>：在 SQL Editor 里
+              <code>update public.profiles set role = 'admin' where phone = '你的手机号';</code></li>
+            <li><strong>码池空了</strong>：确认收款时会先发一个「待补码-订单号」占位，
+              补码之后把那个权益里的码改掉就行。</li>
+            <li><strong>顾客说看不到单</strong>：让他先登录同一手机号；订单跟着账号走，不跟设备走。</li>
+          </ul>
+        </section>
+
+<!-- ================= 13 ================= -->
         <section class="doc-sec" id="changelog">
-          <h2>十二、变更记录</h2>
+          <h2>十三、变更记录</h2>
 
           <ul class="doc-log">
             <li>
+              <span class="d">2026-12-15</span>
+              <span class="t"><strong>加了「岛上小铺」</strong>。原来只有店里点单，现在外地人也能在网站上买东西：
+                实物（像养生茶）可以自提或快递，虚拟的（提示词包、占卜长解读）付完款确认就到手。
+                点单那三页一行没改，小铺是另开的五个页面，入口在导航「小铺」和首页那张卡上。
+                第一次用要先跑 <code>tools/supabase-patch-4-mall.sql</code>。
+                联调用的测试数据用 <code>tools/supabase-patch-5-mall-cleanup-test.sql</code> 清掉；
+                购物车会和商品表对账，下架的东西自动从车里拿掉。</span>
+            </li>
               <span class="d">2026-12-03</span>
               <span class="t"><strong>「会员」和「我的」合成一页</strong>了。导航右边不再有两个入口，
                 最右上角是个圆角按钮：没登录写「登录」，登录了写「我的」，后面一个点绿的表示会员有效。
@@ -975,6 +1092,7 @@
     <span>&copy; <span id="year">2026</span> 慢岛生活</span>
     <nav class="footer-links" aria-label="页脚导航">
       <a href="order.html">点单</a>
+      <a href="mall.html">小铺</a>
       <a href="orders.html">店家台</a>
       <a href="menu-admin.html">菜单管理</a>
       <a href="members.html">会员管理</a>
