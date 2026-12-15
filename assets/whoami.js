@@ -52,12 +52,13 @@
     var raw = ls(ACCT_KEY);
     if (raw) return fromAccount(raw);
 
-    // ③ 后端说了登录着，但还没查过资料
-    if (B && typeof B.loggedIn === 'function' && B.loggedIn()) {
-      return { on: true, member: false, name: '', label: '已登录' };
+    // ③ 后端在页面上：它说登录着就显示登录，说没登录就到此为止
+    //    （别再去看下面单机模式的老键，那是早期版本留下的，可能是过期的记录）
+    if (B && typeof B.loggedIn === 'function') {
+      return B.loggedIn() ? { on: true, member: false, name: '', label: '已登录' } : null;
     }
 
-    // ④ 退回单机模式
+    // ④ 页面没加载后端脚本（纯静态页）：退回单机模式的老记录
     var sess = ls(SHOP_SESSION);
     if (sess) {
       var m = ls(SHOP_MEMBER) || {};
