@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>购物车 · 岛上小铺 · 慢岛生活</title>
+<meta name="description" content="岛上小铺购物车与结算：到店自提或快递，扫码付款后填单号，店家确认即发出。">
+<meta name="theme-color" content="#faf7f2">
+<link rel="canonical" href="https://mandao.life/mall-cart.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/shop.css">
+<link rel="stylesheet" href="styles/mall.css?v=2">
+</head>
+<body class="mall-page">
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 38.5c3.2 2.4 6.4 2.4 9.6 0s6.4-2.4 9.6 0 6.4 2.4 9.6 0" stroke="var(--moss)" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+        <path d="M24 26v-6M24 24.5c-2.1 0-3.4-1.3-3.4-3.2M24 22.6c1.7 0 2.8-1 2.8-2.6" stroke="var(--moss)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="order.html">堂食点单</a>
+      <a href="mall.html">小铺</a>
+      <a href="explore.html">探索</a>
+      <a href="divination.html">占卜</a>
+      <a href="about.html">关于</a>
+      <a class="nav-auth" href="login.html">登录</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="section" style="padding-top:clamp(24px,4vw,40px)">
+    <div class="wrap">
+      <div class="mall-crumb"><a href="mall.html">岛上小铺</a> · 购物车</div>
+      <div id="wait" class="mall-loading">正在打开购物车…</div>
+      <div id="root" hidden></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活 · 岛上小铺</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="mall.html">小铺</a>
+      <a href="mall-orders.html">我的订单</a>
+      <a href="order.html">堂食点单</a>
+      <a href="about.html">关于</a>
+    </nav>
+  </div>
+</footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/backend.js"></script>
+<script src="assets/whoami.js"></script>
+<script src="assets/shop-config.js"></script>
+<script src="assets/shop-pay.js"></script>
+<script src="assets/mall.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+
+  var M = window.MandaoMall;
+  var B = window.MandaoBackend;
+  var ADDR_KEY = 'mandao_mall_addr_v1';
+
+  var elRoot = document.getElementById('root');
+  var elWait = document.getElementById('wait');
+  var ship = '';          // 'pickup' | 'express'
+  var busy = false;
+  var droppedOut = 0;     // 跟服务端对账时，从车里拿掉了几件已经下架的东西
+
+  function readAddr() {
+    try { return JSON.parse(localStorage.getItem(ADDR_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function saveAddr(o) {
+    try { localStorage.setItem(ADDR_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+
+  function itemsHtml(items) {
+    return items.map(function (it) {
+      var img = it.cover_url
+        ? '<span class="cart-item-img"><img src="' + M.esc(it.cover_url) + '" alt=""></span>'
+        : '<span class="cart-item-img">' + M.esc(String(it.title || '岛').slice(0, 1)) + '</span>';
+      return '' +
+        '<div class="cart-item" data-slug="' + M.esc(it.slug) + '">' +
+          img +
+          '<div>' +
+            '<div class="cart-item-title">' + M.esc(it.title) + '</div>' +
+            '<div class="cart-item-sub">' + (it.kind === 'virtual' ? '虚拟商品 · 付完立刻可取' : '实物 · 自提或快递') + '</div>' +
+            '<div class="cart-item-sub" style="margin-top:8px">' +
+              '<span class="qty-box">' +
+                '<button type="button" data-act="minus" aria-label="减少">−</button>' +
+                '<input type="text" inputmode="numeric" value="' + it.qty + '" data-act="qty" aria-label="数量">' +
+                '<button type="button" data-act="plus" aria-label="增加">+</button>' +
+              '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cart-item-price">¥' + M.yuan(it.price_fen * it.qty) + '</div>' +
+          '<button class="cart-item-x" type="button" data-act="del" aria-label="删掉">✕</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function render() {
+    var items = M.cart.items();
+
+    if (!items.length) {
+      elWait.hidden = true;
+      elRoot.hidden = false;
+      elRoot.className = 'mall-empty';
+      elRoot.innerHTML = '购物车是空的。<br><br><a class="btn" href="mall.html">去小铺逛逛</a>';
+      return;
+    }
+
+    var phys = items.some(function (it) { return it.kind !== 'virtual'; });
+    var canPickup = M.cart.canPickup();
+    var canExpress = M.cart.canExpress();
+
+    if (phys && ship !== 'pickup' && ship !== 'express') {
+      ship = canPickup ? 'pickup' : 'express';
+    }
+    if (ship === 'pickup' && !canPickup) ship = canExpress ? 'express' : '';
+    if (ship === 'express' && !canExpress) ship = canPickup ? 'pickup' : '';
+
+    var saved = readAddr();
+    var total = M.cart.totalFen();
+
+    elWait.hidden = true;
+    elRoot.hidden = false;
+    elRoot.className = '';
+
+    elRoot.innerHTML = '' +
+      '<div class="checkout">' +
+        '<div>' +
+          '<div class="panel">' +
+            '<h2>车里这些东西</h2>' +
+            (droppedOut ? '<div class="mall-tip">有 ' + droppedOut + ' 件东西已经下架，帮你从车里拿掉了。</div>' : '') +
+            '<div class="cart-list">' + itemsHtml(items) + '</div>' +
+          '</div>' +
+
+          (phys ? (
+            '<div class="panel">' +
+              '<h2>怎么拿到</h2>' +
+              '<div class="ship-opts">' +
+                (canPickup ? (
+                  '<label class="ship-opt' + (ship === 'pickup' ? ' is-on' : '') + '">' +
+                    '<input type="radio" name="ship" value="pickup"' + (ship === 'pickup' ? ' checked' : '') + '>' +
+                    '<span><span class="ship-opt-title">到店自提</span>' +
+                    '<span class="ship-opt-desc">付完款我们备好，你凭订单号到店取。地址问店员。</span></span>' +
+                  '</label>'
+                ) : '') +
+                (canExpress ? (
+                  '<label class="ship-opt' + (ship === 'express' ? ' is-on' : '') + '">' +
+                    '<input type="radio" name="ship" value="express"' + (ship === 'express' ? ' checked' : '') + '>' +
+                    '<span><span class="ship-opt-title">快递寄出</span>' +
+                    '<span class="ship-opt-desc">确认收款后我们打包寄出，单号会出现在「我的订单」里。</span></span>' +
+                  '</label>'
+                ) : '') +
+              '</div>' +
+              '<div class="addr-fields" id="addrBox"' + (ship === 'express' ? '' : ' hidden') + '>' +
+                '<div class="form-grid">' +
+                  '<div class="field"><label for="rcName">收件人</label>' +
+                    '<input id="rcName" type="text" maxlength="20" value="' + M.esc(saved.name || '') + '" autocomplete="name"></div>' +
+                  '<div class="field"><label for="rcPhone">手机号</label>' +
+                    '<input id="rcPhone" type="tel" maxlength="11" inputmode="numeric" value="' + M.esc(saved.phone || '') + '" autocomplete="tel"></div>' +
+                  '<div class="field span-all"><label for="rcAddr">收货地址</label>' +
+                    '<textarea id="rcAddr" rows="2" maxlength="160" autocomplete="street-address">' + M.esc(saved.addr || '') + '</textarea></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
+
+          '<div class="panel">' +
+            '<h2>说一句</h2>' +
+            '<div class="field"><label for="remark">备注（可不填）</label>' +
+              '<input id="remark" type="text" maxlength="120" placeholder="比如：周末来取、不要礼盒"></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="sum">' +
+          '<div class="panel">' +
+            '<h2>合计</h2>' +
+            '<div class="sum-row"><span>商品</span><span>¥' + M.yuan(total) + '</span></div>' +
+            '<div class="sum-row"><span>运费</span><span>' + (ship === 'express' ? '按商品说明' : '不收') + '</span></div>' +
+            '<div class="sum-total"><span>应付</span><b>¥' + M.yuan(total) + '</b></div>' +
+            '<button class="btn-sm is-main" type="button" id="go">去付款</button>' +
+            '<p class="sum-note">先付到收款码，把付款单号填上来；我们核对到账后就发货 / 发码。' +
+            (phys && ship === 'express' ? '<br>运费按商品页说明另算，会和你确认。' : '') + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    bind();
+  }
+
+  /** 只挂「去付款」按钮（每次重画都是新节点，得重新挂） */
+  function bind() {
+    var go = document.getElementById('go');
+    if (go) go.addEventListener('click', submit);
+  }
+
+  /** 车里的加减、删除：委托在容器上，只挂一次 */
+  function bindOnce() {
+    elRoot.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-act]');
+      if (!b) return;
+
+      var row = b.closest('.cart-item');
+      var slug = row && row.getAttribute('data-slug');
+      var act = b.getAttribute('data-act');
+      if (!slug) return;
+
+      var cur = 0;
+      M.cart.items().forEach(function (it) { if (it.slug === slug) cur = it.qty; });
+
+      if (act === 'del') M.cart.remove(slug);
+      else if (act === 'plus') M.cart.setQty(slug, cur + 1);
+      else if (act === 'minus') M.cart.setQty(slug, cur - 1);
+    });
+
+    elRoot.addEventListener('change', function (ev) {
+      var t = ev.target;
+
+      if (t.name === 'ship') {
+        ship = t.value;
+        render();
+        return;
+      }
+
+      if (t.getAttribute('data-act') === 'qty') {
+        var row = t.closest('.cart-item');
+        var slug = row && row.getAttribute('data-slug');
+        if (slug) M.cart.setQty(slug, t.value);
+      }
+    });
+  }
+
+  function finish(orderNo) {
+    M.cart.clear();
+    elRoot.className = '';
+    elRoot.innerHTML = '' +
+      '<div class="gate">' +
+        '<h1>单子收下了</h1>' +
+        '<p>订单号 <b>' + M.esc(orderNo) + '</b><br>' +
+        '单号已经交上去了，我们核对到账后就给你发货 / 发码。</p>' +
+        '<a class="btn" href="mall-orders.html">看看我的订单</a>' +
+        '<p class="gate-note">付款还没填单号？在「我的订单」里可以随时补填。</p>' +
+      '</div>';
+    window.scrollTo(0, 0);
+  }
+
+  function submit() {
+    if (busy) return;
+
+    var items = M.cart.items();
+    if (!items.length) return;
+
+    // 未登录：先去登录，回来还在这一页（购物车在本机，不丢）
+    if (!B || !B.loggedIn()) {
+      location.href = 'login.html?next=' + encodeURIComponent('mall-cart.html');
+      return;
+    }
+
+    var phys = items.some(function (it) { return it.kind !== 'virtual'; });
+    var receiver = {};
+
+    if (phys && ship === 'express') {
+      var name = (document.getElementById('rcName') || {}).value || '';
+      var phone = (document.getElementById('rcPhone') || {}).value || '';
+      var addr = (document.getElementById('rcAddr') || {}).value || '';
+
+      name = name.trim();
+      phone = phone.replace(/\D/g, '');
+      addr = addr.trim();
+
+      if (!name || phone.length !== 11 || !addr) {
+        alert('寄快递要填收件人、11 位手机号和收货地址');
+        return;
+      }
+      receiver = { name: name, phone: phone, addr: addr };
+      saveAddr(receiver);
+    }
+
+    var remark = ((document.getElementById('remark') || {}).value || '').trim();
+    var btn = document.getElementById('go');
+
+    busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = '正在下单…'; }
+
+    M.createOrder({
+      ship: phys ? ship : 'none',
+      receiver: receiver,
+      remark: remark
+    }).then(function (order) {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '去付款'; }
+
+      if (!window.MandaoPay) {
+        finish(order.order_no);
+        return;
+      }
+
+      window.MandaoPay.open({
+        title: '岛上小铺 · 付款',
+        amountText: M.yuan(order.total_fen),
+        subtitle: '订单 ' + order.order_no,
+        onSubmitProof: function (code) {
+          return M.claimPaid(order.order_no, code).then(function () {
+            return { ok: true, msg: '单号收到了' };
+          });
+        },
+        onDone: function () { finish(order.order_no); }
+      });
+    }).catch(function (e) {
+      busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '去付款'; }
+      if (e && e.code === 'LOGIN') {
+        location.href = 'login.html?next=' + encodeURIComponent('mall-cart.html');
+        return;
+      }
+      alert((e && e.message) || '下单没成功，稍后再试');
+    });
+  }
+
+  window.addEventListener('mandao:mall-cart', function () {
+    // 购物车被改（加减、删除、另一页加货回来），重画
+    if (!busy) render();
+  });
+
+  bindOnce();
+
+  // 先跟服务端的商品表对一遍：被删掉 / 下架的东西从车里拿出来，价格变了也换成新的
+  (function () {
+    if (!M.cart.items().length) { render(); return; }
+    M.list().then(function (r) {
+      droppedOut = M.cart.sync(r.products);
+      render();
+    }).catch(function () { render(); });
+  })();
+})();
+</script>
+</body>
+</html>
