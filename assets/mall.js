@@ -46,13 +46,18 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /** 把函数不存在翻译成人话：SQL 补丁没跑 */
+  /** 把底层报错翻译成人话 */
   function friendly(e) {
     var BE = B();
     if (BE && BE.isMissingFn && BE.isMissingFn(e)) {
       var err = new Error('小铺还没开通：店家要先在 Supabase 里跑 tools/supabase-patch-4-mall.sql');
       err.code = 'NOT_READY';
       return err;
+    }
+    if (e && /JWT expired|invalid JWT|jwt malformed|token is expired/i.test(e.message || '')) {
+      var e2 = new Error('登录状态过期了，刷新一下页面；还不行就重新登录一次。');
+      e2.code = 'LOGIN';
+      return e2;
     }
     return e;
   }
