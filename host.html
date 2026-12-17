@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>群主工作台 · 慢岛生活</title>
+<meta name="description" content="填一次档案，以后写公告、接龙、朋友圈一键出稿，复制就能粘回微信。">
+<meta name="theme-color" content="#faf7f2">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
+<link rel="stylesheet" href="styles/global.css">
+<link rel="stylesheet" href="styles/divination.css">
+<style>
+  .host-wrap { max-width: 860px; margin: 0 auto; padding: 28px 0 80px; }
+  .host-grid { display: grid; gap: 14px; }
+  .host-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 620px) { .host-row2 { grid-template-columns: 1fr; } }
+  .host-out {
+    white-space: pre-wrap; word-break: break-word; line-height: 1.85;
+    background: #fffdf9; border: 1px solid rgba(198, 123, 78, .18);
+    border-radius: 12px; padding: 16px 16px; font-size: 15px; color: #3c3a35;
+    min-height: 90px;
+  }
+  .host-out + .host-out { margin-top: 12px; }
+  .host-out-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .host-out-name { font-size: 12px; letter-spacing: .08em; color: #a08a72; }
+  .host-copy {
+    font-size: 12px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(198, 123, 78, .32); background: transparent; color: #b0673d;
+  }
+  .host-copy:hover { background: rgba(198, 123, 78, .08); }
+  .host-hist { display: grid; gap: 10px; }
+  .host-hist-item {
+    border: 1px solid rgba(0,0,0,.07); border-radius: 10px; padding: 12px 14px;
+    background: #fff; cursor: pointer;
+  }
+  .host-hist-item:hover { border-color: rgba(198,123,78,.4); }
+  .host-hist-meta { font-size: 12px; color: #a08a72; margin-bottom: 4px; }
+  .host-hist-text { font-size: 14px; color: #4a4740; line-height: 1.6;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .host-tip { font-size: 13px; color: #8b8377; line-height: 1.7; }
+  .host-tplbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .host-tpl {
+    font-size: 13px; padding: 6px 13px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(0,0,0,.12); background: #fff; color: #6b665c;
+    font-family: inherit;
+  }
+  .host-tpl:hover { border-color: rgba(198,123,78,.45); color: #b0673d; }
+  .host-tpl.is-on {
+    background: rgba(198,123,78,.1); border-color: rgba(198,123,78,.55); color: #a85f36;
+  }
+  .host-sep { height: 1px; background: rgba(0,0,0,.06); margin: 18px 0; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="mall.html">小铺</a>
+      <a href="explore.html">探索</a>
+      <a href="divination.html">占卜</a>
+      <a href="host.html" class="is-on">群主工作台</a>
+      <a href="member.html">我的</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap host-wrap" id="app"></div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="host.html">群主工作台</a>
+      <a href="member.html">我的</a>
+      <a href="about.html">关于慢岛</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/supabase-config.js?v=2"></script>
+<script src="assets/backend.js?v=8"></script>
+<script>
+(function () {
+  'use strict';
+
+  var B = window.MandaoBackend;
+  var app = document.getElementById('app');
+
+  var KINDS = [
+    { k: 'notice',  n: '群公告' },
+    { k: 'signup',  n: '接龙文案' },
+    { k: 'reply',   n: '回群友' },
+    { k: 'moments', n: '朋友圈' }
+  ];
+
+  var TONE_N = { warm: '温和', plain: '中性', formal: '正式' };
+
+  /* ---------- 公告模板 ---------- */
+
+  var BUILTINS = [
+    // ---- 群公告 ----
+    {
+      id: 'b1', kind: 'notice', name: '标准通知型',
+      body: [
+        '【{俱乐部}】{主题}',
+        '',
+        '时间：{时间}',
+        '地点：{地点}',
+        '地址：{地址}',
+        '费用：{费用}',
+        '名额：{名额}',
+        '',
+        '{备注}',
+        '',
+        '报名：群里接龙，或者直接找我。',
+        '群规：{群规}',
+        '',
+        '—— {落款}'
+      ].join('\n')
+    },
+    {
+      id: 'b2', kind: 'notice', name: '轻松约球型',
+      body: [
+        '【{俱乐部}】{主题}，来吗 🏸',
+        '',
+        '⏰ {时间}',
+        '📍 {地点}',
+        '💰 {费用}',
+        '👥 {名额}',
+        '',
+        '{备注}',
+        '',
+        '想来的接龙，来不了的提前说一声，好让替补补上～',
+        '',
+        '{落款}'
+      ].join('\n')
+    },
+    {
+      id: 'b3', kind: 'notice', name: '正式通告型',
+      body: [
+        '{俱乐部}',
+        '',
+        '关于{主题}的通知',
+        '',
+        '一、时间：{时间}',
+        '二、地点：{地点}',
+        '三、地址：{地址}',
+        '四、费用：{费用}',
+        '五、名额：{名额}',
+        '六、说明：{备注}',
+        '七、群规：{群规}',
+        '',
+        '请各位球友相互转告，按时到场。',
+        '',
+        '{落款}'
+      ].join('\n')
+    },
+
+    // ---- 接龙 ----
+    {
+      id: 's1', kind: 'signup', name: '标准接龙',
+      body: [
+        '【{俱乐部}】{主题}',
+        '{时间}',
+        '{地点}',
+        '{费用}',
+        '',
+        '{格子}',
+        '',
+        '来不了的提前说一声，好让替补补上。',
+        '{落款}'
+      ].join('\n')
+    },
+    {
+      id: 's2', kind: 'signup', name: '极简接龙',
+      body: [
+        '{主题}　{时间}',
+        '{地点}　{费用}',
+        '',
+        '{格子}'
+      ].join('\n')
+    },
+
+    // ---- 回群友 ----
+    {
+      id: 'r1', kind: 'reply', name: '回费用',
+      body: [
+        '打球是{费用}，到了现场给我们就行。',
+        '',
+        '{备注}'
+      ].join('\n')
+    },
+    {
+      id: 'r2', kind: 'reply', name: '回时间地点',
+      body: [
+        '时间是{时间}，地点在{地点}。',
+        '',
+        '{备注}'
+      ].join('\n')
+    },
+    {
+      id: 'r3', kind: 'reply', name: '催报名',
+      body: [
+        '这周还差人，想来的直接接龙。',
+        '',
+        '{费用}',
+        '',
+        '{备注}'
+      ].join('\n')
+    },
+
+    // ---- 朋友圈 ----
+    {
+      id: 'm1', kind: 'moments', name: '日常分享',
+      body: [
+        '{主题}',
+        '',
+        '{备注}',
+        '',
+        '{时间}，{地点}',
+        '想来的私我。'
+      ].join('\n')
+    },
+    {
+      id: 'm2', kind: 'moments', name: '战绩嘚瑟',
+      body: [
+        '今天打得痛快。',
+        '',
+        '{备注}',
+        '',
+        '{地点}，下次{时间}',
+        '{落款}'
+      ].join('\n')
+    }
+  ];
+
+  var PLACEHOLDERS = [
+    ['俱乐部', '俱乐部 / 群名'],
+    ['主题', '这次活动 / 这条在说什么'],
+    ['时间', '活动时间'],
+    ['地点', '场地名'],
+    ['地址', '详细地址'],
+    ['费用', '多少钱'],
+    ['名额', '几个人'],
+    ['格子', '接龙格子（自动排出 1. 2. 3.）'],
+    ['备注', '额外说明'],
+    ['群规', '迟到 / 放鸽子规则'],
+    ['落款', '你的称呼']
+  ];
+
+  var st = {
+    ready: false,
+    prof: null,          // 当前选中的那个群（host_groups 的一行）
+    groups: [],          // 我名下所有群
+    groupId: '',         // 当前选中的群 id
+    kind: 'notice',
+    fields: {},          // 当前类型的输入
+    outputs: [],         // [{tone, text}]
+    history: [],
+    histKind: '',
+    histGroupOnly: true,   // 写过的默认只看当前群（补丁 6-7 之后存的新记录才有群 id）
+    tplId: 'b1',         // 当前选中的公告模板
+    myTpl: [],           // 自定义模板
+    tplEdit: null,       // {id, name, body} 正在编辑的模板（null 表示没在编辑）
+    busy: false,
+    msg: '',
+    toast: ''
+  };
+
+  /* ---------- 小工具 ---------- */
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function toast(t) {
+    st.toast = t;
+    render();
+    setTimeout(function () { st.toast = ''; render(); }, 2000);
+  }
+
+  function copy(text, btn) {
+    var done = function () {
+      if (btn) { btn.textContent = '已复制'; setTimeout(function () { btn.textContent = '复制'; }, 1600); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else fallback();
+
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  /* ---------- 档案字段 ---------- */
+
+  /* 记住上次停在哪个群，下次打开直接落回去 */
+  var PICK_KEY = 'mandao_host_group_v1';
+
+  function readGroupPick() {
+    try { return localStorage.getItem(PICK_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function writeGroupPick(id) {
+    try { if (id) localStorage.setItem(PICK_KEY, id); } catch (e) {}
+  }
+
+  function prof() {
+    for (var i = 0; i < st.groups.length; i++) {
+      if (st.groups[i].id === st.groupId) return st.groups[i];
+    }
+    return {};
+  }
+
+  function pv(key, fallback) {
+    var v = prof()[key];
+    return (v === undefined || v === null || v === '') ? (fallback || '') : v;
+  }
+
+  /* ---------- 生成 ---------- */
+
+  /* ---------- 模板渲染 ---------- */
+
+  function allTemplates(kind) {
+    var k = kind || st.kind;
+    return BUILTINS.filter(function (t) { return t.kind === k; })
+      .concat((st.myTpl || []).filter(function (t) { return (t.kind || 'notice') === k; }));
+  }
+
+  function tplById(id) {
+    var list = allTemplates();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return list[0] || BUILTINS[0];
+  }
+
+  /** 切类型时，默认选中这一类里的第一套 */
+  function defaultTpl(kind) {
+    var list = allTemplates(kind);
+    return list[0] ? list[0].id : 'b1';
+  }
+
+  var CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+  /** 填完占位符后收拾一下：空标签行删掉、空行不连续、序号的窟窿补上 */
+  function tidy(text) {
+    var rows = String(text || '').split('\n');
+    var keep = [];
+    var gap = false;
+
+    for (var i = 0; i < rows.length; i++) {
+      var raw = rows[i];
+
+      // 接龙格子：保留行尾那个空格，粘到群里好直接往后写名字
+      if (/^[ \t\u3000]*\d+\.[ \t\u3000]*$/.test(raw)) {
+        if (gap && keep.length) keep.push('');
+        keep.push(raw.replace(/^[ \t\u3000]+/, '').replace(/[ \t\u3000]+$/, '') + ' ');
+        gap = false;
+        continue;
+      }
+
+      var t = raw.replace(/[ \t\u3000]+$/g, '').replace(/^[ \t\u3000]+/g, '');
+
+      // 只剩一对空括号
+      t = t.replace(/^[【\[（(][\s]*[】\]）)]$/, '');
+      // 只剩一条分隔线 / 破折号
+      if (/^[—－-]{1,4}$/.test(t)) t = '';
+      // 只剩「时间：」这种光杆标签
+      if (/^[^：:]{1,16}[：:]$/.test(t)) t = '';
+
+      if (!t) { gap = true; continue; }
+      if (gap && keep.length) keep.push('');
+      keep.push(t);
+      gap = false;
+    }
+
+    while (keep.length && !keep[keep.length - 1]) keep.pop();
+
+    // 序号窟窿：连续几行「X、」重新编号
+    var n = 0;
+    for (var j = 0; j < keep.length; j++) {
+      if (/^[一二三四五六七八九十]+、/.test(keep[j])) {
+        keep[j] = keep[j].replace(/^[一二三四五六七八九十]+、/, (CN_NUM[n] || (n + 1)) + '、');
+        n++;
+      } else if (keep[j] === '') {
+        n = 0;
+      }
+    }
+
+    return keep.join('\n');
+  }
+
+  function fillTpl(body, v) {
+    var p = prof();
+
+    var n = parseInt(v.slots || p.people_max || 0, 10) || 0;
+    if (n > 24) n = 24;
+    var slotLines = [];
+    for (var i = 1; i <= (n || 8); i++) slotLines.push(i + '. ');
+
+    var ctx = {
+      '俱乐部': p.name || '',
+      '主题': v.topic || '',
+      '时间': v.when || '',
+      '地点': p.venue || '',
+      '地址': p.address || '',
+      '费用': p.price || '',
+      '名额': v.slots ? (String(v.slots).replace(/\D/g, '') + ' 人')
+                      : (p.people_max ? (p.people_max + ' 人') : ''),
+      '格子': slotLines.join('\n'),
+      '备注': v.extra || '',
+      '群规': p.rules || '',
+      '落款': p.call_me || ''
+    };
+
+    var out = String(body || '').replace(/\{([^{}\n]{1,8})\}/g, function (m, k) {
+      return Object.prototype.hasOwnProperty.call(ctx, k) ? ctx[k] : m;
+    });
+
+    return tidy(out);
+  }
+
+  function generateAll() {
+    var v = st.fields;
+    var tpl = tplById(st.tplId);
+    st.outputs = [{ tone: 'warm', name: tpl.name, text: fillTpl(tpl.body, v) }];
+  }
+
+  /* ---------- 渲染 ---------- */
+
+  function render() {
+    if (!B || !B.configured) {
+      app.innerHTML = '<section class="div-card"><p class="div-hint">后端没配置，工作台用不了。</p></section>';
+      return;
+    }
+    if (!B.loggedIn()) {
+      app.innerHTML =
+        '<section class="div-hero">' +
+          '<p class="div-kicker">慢岛 · 群主</p>' +
+          '<h1>群主工作台</h1>' +
+          '<p class="div-lede">写公告、接龙、回群友、朋友圈，一键出稿，复制粘回微信就行。' +
+            '这页不往群里发任何东西。</p>' +
+        '</section>' +
+        '<section class="div-card">' +
+          '<a class="div-btn is-wide" href="login.html?next=host.html">先登录</a>' +
+        '</section>';
+      return;
+    }
+    if (!st.ready) {
+      app.innerHTML = '<section class="div-card"><p class="div-hint">读档案中…</p></section>';
+      return;
+    }
+
+    app.innerHTML =
+      '<section class="div-hero" style="padding-bottom:6px">' +
+        '<p class="div-kicker">慢岛 · 群主</p>' +
+        '<h1>群主工作台</h1>' +
+        '<p class="div-lede">填一次档案，以后每篇自动带上场地、时段、费用和群规。' +
+          '生成的是纯文字，粘进微信群不会乱。</p>' +
+      '</section>' +
+      profCard() + writeCard() + histCard() +
+      (st.toast ? '<p class="div-hint" style="text-align:center">' + esc(st.toast) + '</p>' : '');
+
+    bind();
+  }
+
+  function profCard() {
+    var p = prof();
+    var has = !!p.id;
+
+    var chips = st.groups.length
+      ? '<div class="host-tplbar" style="margin-top:10px">' +
+          st.groups.map(function (g) {
+            return '<button class="host-tpl' + (g.id === st.groupId ? ' is-on' : '') + '" ' +
+              'data-act="group-pick" data-id="' + esc(g.id) + '" type="button">' +
+              esc(g.name || '未命名群') + '</button>';
+          }).join('') +
+          '<button class="host-tpl" data-act="group-new" type="button">＋ 加一个群</button>' +
+        '</div>'
+      : '';
+
+    return '<section class="div-card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<h2 style="margin:0;font-size:17px">群档案</h2>' +
+        '<div style="display:flex;gap:8px">' +
+          (has ? '<button class="host-copy" data-act="group-del" type="button">删掉这个群</button>' : '') +
+          '<button class="host-copy" data-act="toggle-prof" type="button">' +
+            (st.profOpen ? '收起' : (has ? '修改' : '填一下')) + '</button>' +
+        '</div>' +
+      '</div>' +
+      chips +
+      (has
+        ? '<p class="host-tip" style="margin:10px 0 0">' +
+            esc(p.name || '未命名群') + ' · ' + esc(p.venue || '未填场地') +
+            ' · ' + esc(p.schedule || '未填时段') + ' · ' + esc(p.price || '未填价格') +
+            ' · 语气 ' + esc(TONE_N[p.tone] || '温和') +
+          '</p>'
+        : '<p class="host-tip" style="margin:10px 0 0">' +
+            (st.groups.length
+              ? '正在建一个新群，把场地和价格填上，存好就能用了。'
+              : '还没有群。点「＋ 加一个群」建第一个，以后写东西自动带上场地、价格、群规。') +
+          '</p>') +
+      (st.profOpen ? profForm(p) : '') +
+    '</section>';
+  }
+
+  function profForm(p) {
+    return '<div class="host-sep"></div>' +
+      '<div class="host-grid">' +
+        '<div class="host-row2">' +
+          field('群名 / 俱乐部', 'f_name', p.name, '比如「XX 羽毛球俱乐部」') +
+          field('场地名', 'f_venue', p.venue, '比如「XX 体育馆 3 号场」') +
+        '</div>' +
+        field('地址', 'f_address', p.address, '球友导航用，写清楚哪个门进') +
+        '<div class="host-row2">' +
+          field('常规时段', 'f_schedule', p.schedule, '比如「每周三、周六 19:00-21:00」') +
+          field('费用', 'f_price', p.price, '比如「40 元 / 人，场地 AA」') +
+        '</div>' +
+        '<div class="host-row2">' +
+          field('最少开局人数', 'f_min', p.people_min, '比如 4') +
+          field('名额上限', 'f_max', p.people_max, '比如 12') +
+        '</div>' +
+        '<div>' +
+          '<label class="div-label">群规（迟到、放鸽子、带新人）</label>' +
+          '<textarea class="div-input" id="f_rules" rows="3" maxlength="500" ' +
+            'placeholder="比如：放鸽子两次请出群；带朋友提前说一声">' + esc(p.rules || '') + '</textarea>' +
+        '</div>' +
+        '<div class="host-row2">' +
+          '<div>' +
+            '<label class="div-label">默认语气</label>' +
+            '<select class="div-input" id="f_tone">' +
+              ['warm', 'plain', 'formal'].map(function (t) {
+                return '<option value="' + t + '"' + ((p.tone || 'warm') === t ? ' selected' : '') + '>' +
+                  TONE_N[t] + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          field('落款怎么称呼你', 'f_call', p.call_me, '比如「老张」') +
+        '</div>' +
+        '<div style="display:flex;gap:10px;margin-top:6px">' +
+          '<button class="div-btn" data-act="save-prof" type="button">保存档案</button>' +
+          '<button class="div-btn is-ghost" data-act="toggle-prof" type="button">先不填</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function field(label, id, val, ph) {
+    return '<div>' +
+      '<label class="div-label" for="' + id + '">' + esc(label) + '</label>' +
+      '<input class="div-input" id="' + id + '" type="text" maxlength="100" ' +
+        'placeholder="' + esc(ph || '') + '" value="' + esc(val == null ? '' : val) + '">' +
+    '</div>';
+  }
+
+  function tplPicker() {
+    var list = allTemplates();
+    var cur = tplById(st.tplId);
+    var isMine = cur && String(cur.id).charAt(0) !== 'b';
+
+    return '<div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<label class="div-label" style="margin:0">用哪个模板</label>' +
+        '<div style="display:flex;gap:8px">' +
+          (isMine ? '<button class="host-copy" data-act="tpl-edit" type="button">改这个</button>' : '') +
+          '<button class="host-copy" data-act="tpl-new" type="button">新建我的模板</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="host-tplbar">' +
+        list.map(function (t) {
+          return '<button class="host-tpl' + (t.id === st.tplId ? ' is-on' : '') + '" ' +
+            'data-act="tpl-pick" data-id="' + esc(t.id) + '" type="button">' +
+            esc(t.name) + (String(t.id).charAt(0) === 'b' ? '' : ' ·我的') +
+          '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+  }
+
+  function tplEditor() {
+    var e = st.tplEdit || { id: '', name: '', body: '' };
+    var mine = !!e.id;
+
+    return '<div class="host-sep"></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<label class="div-label" style="margin:0">' + (mine ? '改这个模板' : '新建模板') + '</label>' +
+        '<button class="host-copy" data-act="tpl-cancel" type="button">关掉</button>' +
+      '</div>' +
+      '<input class="div-input" id="t_name" type="text" maxlength="20" ' +
+        'placeholder="模板名字，比如「我家群的固定格式」" value="' + esc(e.name || '') + '">' +
+      '<textarea class="div-input" id="t_body" rows="12" maxlength="2000" ' +
+        'style="margin-top:10px;font-family:inherit;line-height:1.8" ' +
+        'placeholder="在这里写模板正文，用 {时间} {费用} 这样的占位符">' +
+        esc(e.body || '') + '</textarea>' +
+      '<div style="margin-top:8px">' +
+        '<div class="host-tip" style="margin-bottom:6px">点一下插到光标处：</div>' +
+        '<div class="host-tplbar">' +
+          PLACEHOLDERS.map(function (p) {
+            return '<button class="host-tpl" data-act="tpl-ins" data-ph="{' + p[0] + '}" ' +
+              'type="button" title="' + esc(p[1]) + '">{' + p[0] + '}</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<p class="host-tip" style="margin-top:8px">' +
+        '填不上的占位符，它所在那一行会自动去掉，不会留下「时间：」这种空壳。' +
+      '</p>' +
+      '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
+        '<button class="div-btn" data-act="tpl-save" type="button">保存模板</button>' +
+        (mine ? '<button class="div-btn is-ghost" data-act="tpl-del" type="button">删掉这个模板</button>' : '') +
+      '</div>';
+  }
+
+  function writeCard() {
+    var v = st.fields;
+
+    var topicLabel = {
+      notice: '这次是什么活动',
+      signup: '接龙的活动名',
+      reply: '他问的是什么事（可留空，只当备注）',
+      moments: '这条的主题'
+    }[st.kind] || '主题';
+
+    var topicPh = {
+      notice: '比如「周六晚场双打」',
+      signup: '比如「周六晚场」',
+      reply: '比如「能不能带朋友来」',
+      moments: '比如「这周六又凑齐一桌人」'
+    }[st.kind] || '';
+
+    var body =
+      tplPicker() +
+      field(topicLabel, 'w_topic', v.topic, topicPh) +
+      '<div class="host-row2">' +
+        field('时间（可留空）', 'w_when', v.when, '比如「12 月 20 日 周六 19:00」') +
+        (st.kind === 'signup'
+          ? field('接龙放几格', 'w_slots', v.slots, '比如 12（留空用档案里的人数）')
+          : field('名额（可留空，用档案里的）', 'w_slots', v.slots, '比如 12')) +
+      '</div>' +
+      '<div><label class="div-label" id="w_extra_label">想额外说的话（可留空）</label>' +
+        '<textarea class="div-input" id="w_extra" rows="2" maxlength="200" ' +
+          'placeholder="' + esc(st.kind === 'moments' ? '比如：新来的两个大学生打得挺猛' : '比如：这次是新场地，第一次来的提前十分钟到') + '">' +
+          esc(v.extra || '') + '</textarea></div>';
+
+    return '<section class="div-card" style="margin-top:14px">' +
+      '<h2 style="margin:0 0 12px;font-size:17px">写一条</h2>' +
+      '<div class="div-tabs" style="margin-bottom:14px">' +
+        KINDS.map(function (k) {
+          return '<button class="div-tab' + (st.kind === k.k ? ' is-on' : '') + '" ' +
+            'data-act="kind" data-kind="' + k.k + '" type="button">' + k.n + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="host-grid">' + body + '</div>' +
+      '<div style="display:flex;gap:10px;margin-top:16px">' +
+        '<button class="div-btn" data-act="gen" type="button">按这个模板生成</button>' +
+        (st.outputs.length
+          ? '<button class="div-btn is-ghost" data-act="save-post" type="button">存进历史</button>'
+          : '') +
+      '</div>' +
+      (st.kind === 'reply'
+        ? '<p class="host-tip" style="margin-top:10px">回群友是先套模板填格子，不是真懂他在说什么。' +
+          '常用的那几句话可以存成自己的模板，回起来更快。</p>'
+        : '') +
+      outHtml() +
+      (st.tplEdit ? tplEditor() : '') +
+    '</section>';
+  }
+
+  function outHtml() {
+    if (!st.outputs.length) return '';
+    return '<div class="host-sep"></div>' +
+      st.outputs.map(function (o, i) {
+        return '<div class="host-out-head">' +
+            '<span class="host-out-name">' + esc(o.name || TONE_N[o.tone] || '') + '</span>' +
+            '<button class="host-copy" data-act="copy" data-idx="' + i + '" type="button">复制</button>' +
+          '</div>' +
+          '<div class="host-out">' + esc(o.text) + '</div>';
+      }).join('');
+  }
+
+  function histCard() {
+    var list = st.history;
+    var cur = prof();
+    var groupChip = st.groups.length
+      ? '<button class="host-tpl' + (st.histGroupOnly ? ' is-on' : '') + '" data-act="hist-group" type="button">' +
+          (st.histGroupOnly
+            ? '只看「' + esc((cur && cur.name) || '当前群') + '」'
+            : '看全部群') +
+        '</button>'
+      : '';
+
+    return '<section class="div-card" style="margin-top:14px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<h2 style="margin:0;font-size:17px">写过的</h2>' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          groupChip +
+          '<select class="div-input" id="h_kind" style="width:auto;padding:6px 10px;font-size:13px">' +
+            '<option value="">全部</option>' +
+            KINDS.map(function (k) {
+              return '<option value="' + k.k + '"' + (st.histKind === k.k ? ' selected' : '') + '>' + k.n + '</option>';
+            }).join('') +
+          '</select>' +
+        '</div>' +
+      '</div>' +
+      (list.length
+        ? '<div class="host-hist" style="margin-top:12px">' +
+            list.map(function (r) {
+              var kn = (KINDS.filter(function (k) { return k.k === r.kind; })[0] || {}).n || r.kind;
+              return '<div class="host-hist-item" data-act="load" data-id="' + esc(r.id) + '">' +
+                '<div class="host-hist-meta">' + kn +
+                  (r.group_name ? ' · ' + esc(r.group_name) : '') +
+                  ' · ' + esc(String(r.created_at || '').slice(0, 10)) + '</div>' +
+                '<div class="host-hist-text">' + esc(String(r.content || '').replace(/\n/g, ' ')) + '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          '<p class="host-tip" style="margin-top:10px">点一条可以把它载回来，改改日期人数再复制。</p>'
+        : '<p class="host-tip" style="margin-top:10px">' +
+            (st.histGroupOnly && st.groups.length
+              ? '这个群还没有存过。想翻别的群的，点上面那颗按钮切到「看全部群」。'
+              : '还没有存过。生成完点「存进历史」，下次可以直接改上周那条。') +
+          '</p>') +
+    '</section>';
+  }
+
+  /* ---------- 交互 ---------- */
+
+  function readForm() {
+    function val(id) {
+      var el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    }
+    st.fields = {
+      topic: val('w_topic'),
+      when: val('w_when'),
+      slots: val('w_slots'),
+      extra: val('w_extra')
+    };
+  }
+
+  function saveGroup() {
+    function val(id) {
+      var el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    }
+    var p = {
+      name: val('f_name'), venue: val('f_venue'), address: val('f_address'),
+      schedule: val('f_schedule'), price: val('f_price'),
+      people_min: parseInt(val('f_min') || '0', 10) || 0,
+      people_max: parseInt(val('f_max') || '0', 10) || 0,
+      rules: val('f_rules'), tone: val('f_tone') || 'warm', call_me: val('f_call')
+    };
+
+    if (!p.name) { toast('先给这个群起个名字'); return; }
+
+    B.rpc('host_save_group', { p: p, p_id: st.groupId || null }).then(function (res) {
+      if (res && res.id) { st.groupId = res.id; writeGroupPick(res.id); }
+      st.profOpen = false;
+      toast('存好了');
+      return loadGroups().then(function () { return loadHistory(); }).then(render);
+    }).catch(function (e) {
+      toast(B.isMissingFn && B.isMissingFn(e) ? '还没建表，先跑补丁 6-5' : ((e && e.message) || '没存上'));
+    });
+  }
+
+  function savePost() {
+    if (!st.outputs.length) return;
+    var main = st.outputs.filter(function (o) { return o.tone === (pv('tone') || 'warm'); })[0] || st.outputs[0];
+    var title = st.fields.topic || st.fields.case || '';
+
+    // 补丁 6-7 之后带上群 id；没跑补丁就退回老签名，不挡路
+    function send(withGroup) {
+      var args = {
+        p_kind: st.kind, p_title: title, p_content: main.text,
+        p_input: st.fields, p_tone: main.tone
+      };
+      if (withGroup) args.p_group = st.groupId || null;
+      return B.rpc('host_add_post', args).catch(function (e) {
+        if (withGroup && B.isMissingFn && B.isMissingFn(e)) return send(false);
+        throw e;
+      });
+    }
+
+    send(true).then(function () {
+      toast('存好了');
+      return loadHistory().then(render);
+    }).catch(function (e) {
+      toast(B.isMissingFn && B.isMissingFn(e) ? '还没建表，先跑补丁 6-2' : ((e && e.message) || '没存上'));
+    });
+  }
+
+  function loadHistory() {
+    function send(withGroup) {
+      var args = { p_kind: st.histKind || null, p_limit: 30 };
+      if (withGroup) args.p_group = st.histGroupOnly && st.groupId ? st.groupId : null;
+      return B.rpc('host_list_posts', args).catch(function (e) {
+        if (withGroup && B.isMissingFn && B.isMissingFn(e)) return send(false);
+        throw e;
+      });
+    }
+    return send(true)
+      .then(function (rows) { st.history = Array.isArray(rows) ? rows : []; })
+      .catch(function () { st.history = []; });
+  }
+
+  function loadPost(id) {
+    var r = st.history.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    st.kind = r.kind;
+    st.tplId = defaultTpl(r.kind);
+    st.fields = r.input || {};
+    st.outputs = [{ tone: r.tone || 'warm', name: '从历史载入', text: r.content }];
+    render();
+    toast('已载回，改完重新生成');
+  }
+
+  /** 编辑区里打的字先收进口袋，免得一重渲染就没了 */
+  function syncTplEdit() {
+    if (!st.tplEdit) return;
+    var n = document.getElementById('t_name');
+    var b = document.getElementById('t_body');
+    if (n) st.tplEdit.name = n.value;
+    if (b) st.tplEdit.body = b.value;
+  }
+
+  function loadTemplates() {
+    return B.rpc('host_list_templates')
+      .then(function (rows) { st.myTpl = Array.isArray(rows) ? rows : []; })
+      .catch(function () { st.myTpl = []; });
+  }
+
+  function loadGroups() {
+    return B.rpc('host_list_groups')
+      .then(function (rows) {
+        st.groups = Array.isArray(rows) ? rows : [];
+        var want = st.groupId || readGroupPick();
+        var found = false;
+        for (var i = 0; i < st.groups.length; i++) {
+          if (st.groups[i].id === want) { found = true; break; }
+        }
+        st.groupId = found ? want : (st.groups.length ? st.groups[0].id : '');
+        if (st.groupId) writeGroupPick(st.groupId);
+      })
+      .catch(function () { st.groups = []; });
+  }
+
+  function deleteGroup() {
+    var p = prof();
+    if (!p.id) return;
+    if (!confirm('删掉「' + (p.name || '这个群') + '」的档案？历史文案还在，但这个群的场地价格要重填。')) return;
+
+    B.rpc('host_delete_group', { p_id: p.id }).then(function () {
+      st.groupId = '';
+      st.profOpen = false;
+      toast('删掉了');
+      return loadGroups().then(function () { return loadHistory(); }).then(render);
+    }).catch(function (e) {
+      toast((e && e.message) || '没删掉');
+    });
+  }
+
+  function saveTemplate() {
+    syncTplEdit();
+    var e = st.tplEdit || {};
+    if (!String(e.name || '').trim()) { toast('模板得有个名字'); return; }
+    if (!String(e.body || '').trim()) { toast('模板内容不能是空的'); return; }
+
+    B.rpc('host_save_template', {
+      p_name: String(e.name).trim(),
+      p_body: String(e.body),
+      p_id: e.id || null,
+      p_kind: st.kind
+    }).then(function (res) {
+      st.tplEdit = null;
+      st.tplId = (res && res.id) || st.tplId;
+      toast('模板存好了');
+      return loadTemplates().then(render);
+    }).catch(function (err) {
+      toast(B.isMissingFn && B.isMissingFn(err) ? '还没建表，先跑补丁 6-3' : ((err && err.message) || '没存上'));
+    });
+  }
+
+  function deleteTemplate() {
+    var e = st.tplEdit;
+    if (!e || !e.id) return;
+    if (!confirm('删掉「' + e.name + '」这个模板？删了就找不回来了。')) return;
+
+    B.rpc('host_delete_template', { p_id: e.id }).then(function () {
+      st.tplEdit = null;
+      st.tplId = 'b1';
+      toast('删掉了');
+      return loadTemplates().then(render);
+    }).catch(function (err) {
+      toast((err && err.message) || '没删掉');
+    });
+  }
+
+  function bind() {
+    Array.prototype.forEach.call(app.querySelectorAll('[data-act]'), function (el) {
+      el.addEventListener('click', function (e) {
+        var act = el.getAttribute('data-act');
+
+        if (act === 'toggle-prof') {
+          readForm();
+          st.profOpen = !st.profOpen;
+          render();
+          return;
+        }
+        if (act === 'save-prof') { readForm(); syncTplEdit(); saveGroup(); return; }
+
+        if (act === 'group-pick') {
+          readForm(); syncTplEdit();
+          st.groupId = el.getAttribute('data-id');
+          writeGroupPick(st.groupId);
+          st.profOpen = false;
+          st.outputs = [];
+          st.histGroupOnly = true;
+          loadHistory().then(render);
+          return;
+        }
+        if (act === 'group-new') {
+          readForm(); syncTplEdit();
+          st.groupId = '';
+          st.profOpen = true;
+          st.fields = {};
+          st.outputs = [];
+          render();
+          return;
+        }
+        if (act === 'group-del') { deleteGroup(); return; }
+        if (act === 'hist-group') {
+          readForm(); syncTplEdit();
+          st.histGroupOnly = !st.histGroupOnly;
+          loadHistory().then(render);
+          return;
+        }
+        if (act === 'kind') {
+          readForm(); syncTplEdit();
+          st.kind = el.getAttribute('data-kind');
+          st.tplId = defaultTpl(st.kind);
+          st.outputs = [];
+          st.tplEdit = null;
+          render();
+          return;
+        }
+        if (act === 'gen') {
+          readForm(); syncTplEdit();
+          if (!prof().id) { st.profOpen = true; toast('先建一个群，填好场地和价格'); render(); return; }
+          generateAll(); render(); return;
+        }
+        if (act === 'save-post') { readForm(); syncTplEdit(); savePost(); return; }
+        if (act === 'copy') {
+          var i = parseInt(el.getAttribute('data-idx'), 10) || 0;
+          if (st.outputs[i]) copy(st.outputs[i].text, el);
+          return;
+        }
+        if (act === 'load') { loadPost(el.getAttribute('data-id')); return; }
+
+        if (act === 'tpl-pick') {
+          readForm(); syncTplEdit();
+          st.tplId = el.getAttribute('data-id');
+          st.outputs = [];
+          render();
+          return;
+        }
+        if (act === 'tpl-new') {
+          readForm(); syncTplEdit();
+          st.tplEdit = { id: '', name: '', body: '' };
+          render();
+          return;
+        }
+        if (act === 'tpl-edit') {
+          readForm(); syncTplEdit();
+          var cur = tplById(st.tplId);
+          st.tplEdit = { id: cur.id, name: cur.name, body: cur.body };
+          render();
+          return;
+        }
+        if (act === 'tpl-cancel') {
+          readForm(); syncTplEdit();
+          st.tplEdit = null;
+          render();
+          return;
+        }
+        if (act === 'tpl-ins') {
+          var ta = document.getElementById('t_body');
+          var ph = el.getAttribute('data-ph') || '';
+          if (!ta) return;
+          var pos = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+          ta.value = ta.value.slice(0, pos) + ph + ta.value.slice(pos);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = pos + ph.length;
+          syncTplEdit();
+          return;
+        }
+        if (act === 'tpl-save') { readForm(); saveTemplate(); return; }
+        if (act === 'tpl-del') { deleteTemplate(); return; }
+      });
+    });
+
+    var hk = document.getElementById('h_kind');
+    if (hk) hk.addEventListener('change', function () {
+      st.histKind = hk.value;
+      loadHistory().then(render);
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+
+  function boot() {
+    if (!B || !B.configured || !B.loggedIn()) { render(); return; }
+
+    B.ensureSession()
+      .then(function (s) { return s ? loadGroups() : null; })
+      .then(function () {
+        st.profOpen = st.groups.length === 0;
+
+        // 档案里选的默认语气，决定第一次进来看的是哪套公告模板
+        var tone = (prof() || {}).tone;
+        st.tplId = ({ formal: 'b3', warm: 'b2', plain: 'b1' })[tone] || 'b1';
+
+        st.ready = true;
+        return Promise.all([loadHistory(), loadTemplates()]);
+      })
+      .catch(function () {
+        st.groups = []; st.profOpen = true; st.ready = true;
+        return Promise.all([loadHistory(), loadTemplates()]);
+      })
+      .then(function () { render(); });
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
+  render();
+  boot();
+})();
+</script>
+<script src="assets/whoami.js?v=4"></script>
+</body>
+</html>
