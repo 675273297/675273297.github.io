@@ -134,6 +134,20 @@
     });
   }
 
+  /**
+   * 调 Edge Function（服务端才有的本事，比如拿模型帮着改文案）。
+   * 没部署 / 没配密钥时后端会回 503，调用方按「没开通」处理，别当故障。
+   */
+  function fn(name, body) {
+    return withSessionRetry(function () {
+      return fetch(BASE + '/functions/v1/' + name, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(body || {})
+      }).then(parse);
+    });
+  }
+
   /** 这个函数在库里还不存在？（还没跑对应的 SQL 补丁） */
   function isMissingFn(e) {
     return !!e && (e.status === 404 ||
@@ -149,6 +163,30 @@
   function email2phone(email) {
     var m = String(email || '').match(/^(\d+)@/);
     return m ? m[1] : '';
+  }
+
+  /* ---------- 邮箱（主身份） ---------- */
+
+  function normEmail(email) {
+    return String(email || '').trim().toLowerCase();
+  }
+
+  function isEmail(email) {
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normEmail(email));
+  }
+
+  /**
+   * 开发白名单：这几个邮箱不发信，输固定码就能进，方便本地把流程点通。
+   * 上线前把 supabase-config.js 里的 devLogin 改成 false，这条路立刻断掉。
+   */
+  var DEV_EMAILS = [
+    'test1@mandao.life', 'test2@mandao.life', 'test3@mandao.life',
+    'test4@mandao.life', 'test5@mandao.life'
+  ];
+  var DEV_CODE = '888888';
+
+  function isDevEmail(email) {
+    return !!(CFG.devLogin && DEV_EMAILS.indexOf(normEmail(email)) >= 0);
   }
 
   /* ---------- 登录态 ---------- */
@@ -214,6 +252,58 @@
     }).then(adoptAuth);
   }
 
+  /* ---------- 邮箱验证码登录（主路径） ---------- */
+
+  /**
+   * 发验证码。
+   * 真发：Supabase 邮箱 OTP，会往这个邮箱寄一封信；
+   * 白名单：直接返回，不发信，页面上提示固定码。
+   */
+  function sendCode(email) {
+    email = normEmail(email);
+    if (!isEmail(email)) return Promise.reject(new Error('邮箱格式不太对'));
+
+    if (isDevEmail(email)) return Promise.resolve({ dev: true });
+
+    return auth('otp', { email: email, create_user: true })
+      .then(function () { return { dev: false }; });
+  }
+
+  /**
+   * 校验验证码，验过就拿到登录态。
+   * 第一次用某个邮箱进来时，库里触发器会自动建档发卡。
+   */
+  function verifyCode(email, code, name) {
+    email = normEmail(email);
+    code = String(code || '').replace(/\D/g, '');
+
+    var task;
+    if (isDevEmail(email)) {
+      if (code !== DEV_CODE) return Promise.reject(new Error('验证码不对'));
+      // 白名单没走 OTP，用预置密码换登录态；密码只存在配置里，页面上找不到
+      task = auth('token?grant_type=password', {
+        email: email,
+        password: String(CFG.devPassword || '')
+      }).then(adoptAuth);
+    } else {
+      if (code.length < 6) return Promise.reject(new Error('验证码是 6 位数字'));
+      task = auth('verify', { type: 'email', email: email, token: code }).then(adoptAuth);
+    }
+
+    var nick = String(name || '').trim().slice(0, 12);
+
+    return task.then(function (s) {
+      return ensureProfile().then(function (p) {
+        if (nick && p && !p.name) {
+          return rest('rpc/update_my_profile', { method: 'POST', body: { p_name: nick } })
+            .then(function () { _profile = null; return s; })
+            .catch(function () { return s; });
+        }
+        return s;
+      });
+    });
+  }
+
   function signOut() {
     var s = readSession();
     saveSession(null);
@@ -236,7 +326,7 @@
     if (_profile && !force) return Promise.resolve(_profile);
     var s = readSession();
     if (!s || !s.user.id) return Promise.resolve(null);
-    return rest('profiles?select=id,phone,name,role,auth_id,created_at&auth_id=eq.' + s.user.id)
+    return rest('profiles?select=id,email,phone,name,role,auth_id,created_at&auth_id=eq.' + s.user.id)
       .then(function (rows) {
         _profile = (rows && rows[0]) || null;
         return _profile;
@@ -266,6 +356,7 @@
   function cacheAccount(a) {
     try {
       if (a) global.localStorage.setItem(ACCT_KEY, JSON.stringify({
+        id: a.id || '', email: a.email || '',
         name: a.name || '', phone: a.phone || '',
         card_no: a.card_no || '', status: a.status || '',
         expires_at: a.expires_at || '', days_left: a.days_left || 0,
@@ -364,7 +455,7 @@
    * 店家手动建档的人是「先有档案、还没注册」，注册时会自动认领，卡号不变。
    */
   function adminListMembers() {
-    var P = 'profiles?select=id,phone,name,role,created_at&order=created_at.asc';
+    var P = 'profiles?select=id,email,phone,name,role,created_at&order=created_at.asc';
     var M = 'memberships?select=profile_id,card_no,status,activated_at,' +
             'expires_at,applied_at,proof,note,updated_at';
 
@@ -376,6 +467,7 @@
         var m = by[p.id] || {};
         return {
           profile_id: p.id,
+          email: p.email || '',
           phone: p.phone || '',
           name: p.name || '',
           role: p.role || 'member',
@@ -427,7 +519,7 @@
   function listDivinationsWithPeople(opts) {
     opts = opts || {};
     var limit = Math.min(opts.limit || 200, 500);
-    var q = 'divinations?select=id,created_at,kind,question,summary,profile_id,profiles(phone,name)' +
+    var q = 'divinations?select=id,created_at,kind,question,summary,profile_id,profiles(email,phone,name)' +
             '&order=created_at.desc&limit=' + limit;
     if (opts.kind) q += '&kind=eq.' + encodeURIComponent(opts.kind);
     return rest(q);
@@ -438,6 +530,10 @@
     base: BASE,
     phone2email: phone2email,
     email2phone: email2phone,
+    isEmail: isEmail,
+    isDevEmail: isDevEmail,
+    sendCode: sendCode,
+    verifyCode: verifyCode,
     session: session,
     loggedIn: loggedIn,
     signUp: signUp,
@@ -449,6 +545,7 @@
     isAdmin: isAdmin,
     memberStatus: memberStatus,
     rpc: rpc,
+    fn: fn,
     isMissingFn: isMissingFn,
     myAccount: myAccount,
     cachedAccount: cachedAccount,
