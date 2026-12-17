@@ -27,7 +27,9 @@
   }
 
   function fromAccount(a) {
-    if (!a || !a.phone) return null;
+    if (!a) return null;
+    // 邮箱登录的人没有手机号，别因为缺 phone 就当成没登录
+    if (!a.id && !a.email && !a.phone) return null;
     var active = a.status === 'active';
     return {
       on: true,
