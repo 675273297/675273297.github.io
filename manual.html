@@ -956,6 +956,14 @@
           <ul class="doc-log">
             <li>
               <span class="d">2026-12-17</span>
+              <span class="t"><strong>新增「岛上的房间」</strong>（<code>rooms.html</code>，登录后从「我的 → 群主工具」进入）。
+                任何登录的岛民都能开房间（最多 5 个），填名字、公告、最多 5 个标签；系统给一个 8 位邀请码，可复制、可换码、可关房间。
+                朋友凭邀请码进门，可以自己起代号，空着就随机分一个慢岛风格的（打盹的海獭、晒太阳的橘猫…）；
+                房间里只显示代号，房主和店家后台能看到对应是谁。成员可随时换代号、离开房间。
+                刻意<strong>不做签到 / 出勤 / 任务</strong>，慢岛不打卡。要跑 <code>tools/supabase-patch-6-10-rooms.sql</code> 才生效。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
               <span class="t"><strong>上线准备：建档改成按邮箱</strong>。「会员管理」里新建或编辑会员时，
                 现在必须填<strong>登录邮箱</strong>（手机号降成选填备注）；对方用这个邮箱登录后会自动认领那张卡。
                 要跑 <code>tools/supabase-patch-6-9-member-email.sql</code> 才生效；
