@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T19:40:00+08:00",
+  "updated": "2026-12-17T20:35:00+08:00",
   "goal": {
     "title": "把慢岛做成一个让人轻松自在、愿意再回来的地方",
     "detail": "慢岛不是工具，是一个能放松的地方：一只猫代替你上岛——在线你自己决定怎么走，下线它按你的性情自动行动；真实的天气、节气、店里的日常，还有「探索人类」看到的世界，都会在岛上留下回响。",
@@ -193,16 +193,16 @@
       "code": "4.7",
       "group": "g4",
       "module": "上线准备",
-      "title": "真发邮件（SMTP）还没配",
-      "status": "blocked",
+      "title": "真发邮件（SMTP）",
+      "status": "done",
       "prio": "high",
-      "desc": "现在只有 5 个 test 邮箱能进。真群主要用，Supabase 得配 SMTP（QQ 邮箱授权码），并把邮件模板里的链接改成 {{ .Token }}，否则收到的是一串登录链接而不是 6 位码。操作步骤已写成指南：tools/README-上线准备.md。",
+      "desc": "Supabase 已配好 QQ 邮箱 SMTP（dmand@foxmail.com、慢岛生活），Magic Link / Confirm signup 改成慢岛风格中文 HTML 模板，真实邮箱收码登录通过；验证码长度已改回 6 位。",
       "time": "2026-12-17",
-      "blocker": "需要你在 Supabase 网页后台操作：配 SMTP + 改邮件模板，再用真实邮箱收码登录验证（约 10 分钟）",
+      "blocker": "",
       "items": [
         { "t": "写好步骤指南 tools/README-上线准备.md（QQ 邮箱 smtp.qq.com:465 + 授权码）", "done": true },
-        { "t": "你在 Supabase 配 SMTP + 把 Magic Link / Confirm signup 模板改成 {{ .Token }}", "done": false },
-        { "t": "真实邮箱注册走一遍（收到 6 位码并能进站）", "done": false }
+        { "t": "你在 Supabase 配 SMTP + 邮件模板换成慢岛风格 HTML（喵喵头像 + 6 位码）", "done": true },
+        { "t": "真实邮箱收码登录通过", "done": true }
       ]
     },
     {
@@ -210,15 +210,15 @@
       "group": "g4",
       "module": "上线准备",
       "title": "店家手动建档改按邮箱",
-      "status": "blocked",
+      "status": "done",
       "prio": "mid",
-      "desc": "已改好：会员管理页新建/编辑会员时邮箱必填、手机号选填；对方用这个邮箱登录后自动认领那张卡。补丁 6-9 写好了，等你跑。",
+      "desc": "会员管理页新建/编辑会员邮箱必填、手机号选填；补丁 6-9 已跑，实测新函数生效（重复邮箱提示「这个邮箱已经有记录了」）。",
       "time": "2026-12-17",
-      "blocker": "需要你在 Supabase SQL Editor 跑 tools/supabase-patch-6-9-member-email.sql，跑完在会员管理页建一张带邮箱的卡验证",
+      "blocker": "",
       "items": [
-        { "t": "补丁 6-9：admin_create_member / admin_update_member 改邮箱必填、手机号选填（已写，待跑）", "done": false },
+        { "t": "补丁 6-9：admin_create_member / admin_update_member 改邮箱必填、手机号选填（已跑）", "done": true },
         { "t": "members.html 表单、校验、导入本地名单改成按邮箱", "done": true },
-        { "t": "你跑 6-9 后，在会员管理页新建/编辑一张卡验证", "done": false }
+        { "t": "测试管理员调用验证新函数签名生效", "done": true }
       ]
     },
     {
