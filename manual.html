@@ -6,7 +6,8 @@
 <title>使用手册 · 慢岛生活</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#faf7f2">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
 <link rel="stylesheet" href="styles/global.css">
 <link rel="stylesheet" href="styles/shop.css">
 <link rel="stylesheet" href="styles/manual.css">
@@ -328,7 +329,7 @@
 
           <h3>方式 A：顾客自己申请，你远程确认（常用）</h3>
           <ol>
-            <li>顾客打开 <a href="member.html">会员</a>，点「登录 · 注册」，用手机号加密码注册一个账号</li>
+            <li>顾客打开 <a href="member.html">会员</a>，点「登录 · 注册」，填邮箱收 6 位验证码进去（不用密码）</li>
             <li>注册完回来点「立即付款」：手机上点「微信支付」或「支付宝」直接跳 App；
                 电脑上显示二维码长按识别。会员是固定价，配了固定金额码就<strong>不用再输 100</strong></li>
             <li>付完把交易单号填进去提交 —— 云端状态变成「待确认」，单号一起记下</li>
@@ -489,9 +490,9 @@
 
           <h3 id="divadmin">把自己设成店家</h3>
 
-          <p>先在 <a href="login.html">登录页</a> 用手机号注册或登录，然后在 Supabase 里把你的账号设成店家：</p>
+          <p>先在 <a href="login.html">登录页</a> 用邮箱收验证码登录，然后在 Supabase 里把你的账号设成店家：</p>
 <pre><code>update public.profiles set role = 'admin'
- where phone = '你的手机号';</code></pre>
+ where email = '你的邮箱';</code></pre>
           <p>改完回 <a href="divinations.html">占卜记录</a> 刷新一次就能看了。</p>
 
           <h3 id="divsql">数据库那边</h3>
@@ -773,7 +774,7 @@
               <tr><td><code>members.html</code></td><td>会员管理台（店家）</td></tr>
               <tr><td><code>divination.html</code></td><td>占卜入口：两栏 + 最近记录</td></tr>
               <tr><td><code>zhouyi.html</code></td><td>周易摇卦</td></tr>
-              <tr><td><code>login.html</code></td><td>手机号登录 / 注册（Supabase 账号）</td></tr>
+              <tr><td><code>login.html</code></td><td>邮箱验证码登录（两步：填邮箱 → 输 6 位码）</td></tr>
               <tr><td><code>divinations.html</code></td><td>店家后台：会员占卜记录</td></tr>
               <tr><td><code>tarot.html</code></td><td>塔罗抽牌：单张 / 三张 / 凯尔特十字</td></tr>
               <tr><td><code>assets/divination.js</code></td><td>占卜公共部分：会员判定、记录读写</td></tr>
@@ -954,6 +955,94 @@
 
           <ul class="doc-log">
             <li>
+              <span class="d">2026-12-17</span>
+              <span class="t"><strong>上线准备：建档改成按邮箱</strong>。「会员管理」里新建或编辑会员时，
+                现在必须填<strong>登录邮箱</strong>（手机号降成选填备注）；对方用这个邮箱登录后会自动认领那张卡。
+                要跑 <code>tools/supabase-patch-6-9-member-email.sql</code> 才生效；
+                发真邮件（SMTP）和上线前清场的步骤见 <code>tools/README-上线准备.md</code>。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
+              <span class="t"><strong>修了一个多群的 bug</strong>：读群列表的函数漏取了一个字段，一调就报错，
+                页面看着像「还没有群」。跑 <code>tools/supabase-patch-6-8-fix-list-groups.sql</code> 修好。
+                另：工作台里那个「让 AI 改一版」按钮按店主决定撤掉了，相关代码已清，模板生成不受影响。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
+              <span class="t"><strong>「写过的」按群分开了</strong>（多群收尾）。群主工作台的历史区多了一颗开关：
+                「只看 当前群」/「看全部群」，每条历史右上角也会标出是哪个群写的。
+                切换群之后历史会自动跟着切，不用手动筛；上次停在哪个群会记住，下次打开直接落回去。
+                要跑 <code>tools/supabase-patch-6-7-posts-group.sql</code> 才生效；没跑也能用，只是历史还是混着看。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
+              <span class="t"><strong>新开了<a href="tasks.html">任务面板</a></strong>（店家专用）。顶上写总目标，下面按四个大项（1 群主工作台 / 2 上线准备 / 3 站内房间 / 4 等级与虚拟商品）分组，
+                每个小任务有编号（1.1、1.5…），点编号一键复制，沟通时直接报号。
+                顶上四个数字可以点：点「等你决定」只看卡住的任务；点任务标题展开明细和打勾进度，点大项标题折叠整组；
+                也能用 <code>tasks.html#1.5</code> 这样的链接直达某一项。台账是 <code>data/tasks.json</code> 纯文本，
+                本地打开随便看；放到线上后只认店家账号，群主进不来。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
+              <span class="t"><strong>撤掉了「让 AI 改一版」</strong>。之前试做的 AI 润色按钮按店主决定不做了，入口、服务端代码一起清掉，
+                工作台保持纯模板生成：复制、存历史、按群分，没有模型调用。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-17</span>
+              <span class="t">「我的」页面加了一张<strong>群主工具</strong>卡片，登录后直接从那里进工作台，
+                不用记网址。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-16</span>
+              <span class="t"><strong>一个账号能管多个群了</strong>。<a href="host.html">群主工作台</a>顶上多了一排群标签，
+                每个群各自一套场地、时段、价格、人数、群规、落款，生成时用当前选中那个群的资料，不用来回改。
+                最多 20 个群。老的「一份档案」会自动变成第一个群，不会丢。
+                第一次用要先跑 <code>tools/supabase-patch-6-5-groups.sql</code>；
+                旧的 <code>host_profiles</code> 表不再使用，确认没问题后可以在 Supabase 里手动删掉。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-16</span>
+              <span class="t"><strong>模板扩展到四类全都能用</strong>：群公告、接龙、回群友、朋友圈各有一套内置模板，
+                各自还能新建自己的（同一类最多 10 个，互不串）。
+                新增占位符 <code>{格子}</code>——接龙模板里写上它，会自动排出「1. 2. 3.」到名额数，
+                行尾还留一个空格，粘到群里直接往后写名字。
+                档案里选的「默认语气」现在会决定你第一次打开时用哪套公告模板。
+                第一次用要先跑 <code>tools/supabase-patch-6-4-templates-kind.sql</code>
+                （函数签名变了，旧的会被删掉重建）。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-16</span>
+              <span class="t"><strong>群公告改成模板制</strong>：内置三套（标准通知型 / 轻松约球型 / 正式通告型），
+                也可以自己在<a href="host.html">工作台</a>里新建模板、存下来反复用。
+                模板里写 <code>{时间}</code> <code>{费用}</code> <code>{群规}</code> 这样的占位符，
+                生成时自动填；<strong>填不上的那一行会整行删掉</strong>，不会留下「时间：」这种空壳，
+                正式通告型的「一、二、三」序号也会自动接上，不留窟窿。
+                每人最多存 20 个模板。第一次用要先跑 <code>tools/supabase-patch-6-3-templates.sql</code>。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-16</span>
+              <span class="t"><strong>新开了<a href="host.html">群主工作台</a></strong>：群主填一次档案
+                （俱乐部名、场地、地址、时段、费用、人数、群规、语气、落款），
+                以后写群公告、接龙文案、回群友、朋友圈，点一下出三个语气版本（温和 / 中性 / 正式），
+                一键复制粘回微信。生成的<strong>是纯文字，不带任何格式符号</strong>，粘进群里不会乱。
+                写过的都会存在 <code>host_posts</code> 里，点一条能载回来改日期人数再用。
+                <strong>这页只出文字，不往任何群发消息</strong>——这是设计边界。
+                第一次用要先跑 <code>tools/supabase-patch-6-2-host.sql</code>。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-16</span>
+              <span class="t"><strong>登录从手机号换成邮箱了</strong>。<a href="login.html">登录页</a>
+                改成两步：填邮箱 → 收 6 位验证码 → 进去，不用记密码，老的「手机号 + 密码」入口已经下掉。
+                手机号不再是身份，降级成「备注 + 找回辅助」，可留可不留，也就没有抢注这回事了；
+                <a href="member.html">我的页</a>里原来的「改密码」换成了「补手机号」。
+                第一次用要先跑 <code>tools/supabase-patch-6-1-email-login.sql</code>（加邮箱列、放开手机号）。
+                <strong>占卜记录和会员名册也都改成按账号认人</strong>，不再靠手机号归集，
+                邮箱登录的人不会把自己的记录看丢；<a href="members.html">会员管理</a>和
+                <a href="divinations.html">占卜记录</a>里邮箱会显示在手机号前面。
+                本地联调可以直接用 5 个测试邮箱，验证码固定 <code>888888</code>，
+                见 <code>tools/supabase-test-email-accounts.sql</code>；这几个号上线前要删。</span>
+            </li>
+            <li>
               <span class="d">2026-12-15</span>
               <span class="t"><strong>加了「岛上小铺」</strong>。原来只有店里点单，现在外地人也能在网站上买东西：
                 实物（像养生茶）可以自提或快递，虚拟的（提示词包、占卜长解读）付完款确认就到手。
@@ -1107,6 +1196,6 @@
 <script>
   document.getElementById('year').textContent = new Date().getFullYear();
 </script>
-<script src="assets/whoami.js?v=3"></script>
+<script src="assets/whoami.js?v=4"></script>
 </body>
 </html>
