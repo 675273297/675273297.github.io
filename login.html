@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>登录 · 慢岛生活</title>
-<meta name="description" content="用手机号登录慢岛，会员身份在各设备通用。">
+<meta name="description" content="用邮箱验证码登录慢岛，不用记密码。会员身份在各设备通用。">
 <meta name="theme-color" content="#faf7f2">
 <link rel="canonical" href="https://mandao.life/login.html">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
 <link rel="stylesheet" href="styles/global.css">
 <link rel="stylesheet" href="styles/divination.css">
 </head>
@@ -56,20 +57,26 @@
 
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=5"></script>
-<script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=5"></script>
-<script src="assets/divination.js?v=4"></script>
+<script src="assets/supabase-config.js?v=2"></script>
+<script src="assets/backend.js?v=8"></script>
+<script src="assets/divination.js?v=5"></script>
 <script>
 (function () {
   'use strict';
 
   var B = window.MandaoBackend;
   var Shop = window.MandaoShop;
+  var D = window.MandaoDivine;
   var app = document.getElementById('app');
 
-  var mode = 'signin';        // signin | signup
+  var step = 'email';         // email | code
   var busy = false;
   var errorText = '';
+  var infoText = '';
+  var email = '';
+  var name = '';
+  var cooldown = 0;
+  var timer = null;
 
   var next = '';
   try {
@@ -78,6 +85,30 @@
   } catch (e) {}
 
   function go() { location.href = next || 'member.html'; }
+
+  function stopTimer() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function startCooldown(sec) {
+    stopTimer();
+    cooldown = sec;
+    tick();
+    timer = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    cooldown -= 1;
+    if (cooldown <= 0) {
+      cooldown = 0;
+      stopTimer();
+    }
+    var btn = document.getElementById('resend');
+    if (btn) {
+      btn.textContent = cooldown > 0 ? ('等 ' + cooldown + ' 秒后重发') : '重新发送验证码';
+      btn.disabled = cooldown > 0 || busy;
+    }
+  }
 
   function render() {
     if (!B || !B.configured) {
@@ -89,46 +120,80 @@
     var s = B.session();
     if (s) { renderSignedIn(); return; }
 
-    app.innerHTML =
-      '<section class="div-hero">' +
+    app.innerHTML = (step === 'email' ? viewEmail() : viewCode());
+
+    if (step === 'code' && cooldown > 0) {
+      var btn = document.getElementById('resend');
+      if (btn) { btn.textContent = '等 ' + cooldown + ' 秒后重发'; btn.disabled = true; }
+    }
+
+    bind();
+  }
+
+  function viewEmail() {
+    return '<section class="div-hero">' +
         '<p class="div-kicker">慢岛 · 岛民</p>' +
-        '<h1>' + (mode === 'signin' ? '回来啦' : '第一次上岛') + '</h1>' +
-        '<p class="div-lede">用手机号登录。会员身份会跟着账号走，换设备也认得出来；' +
-          '占过的卦、抽过的牌，也都会留在你自己的记录里。</p>' +
+        '<h1>回来啦</h1>' +
+        '<p class="div-lede">填个邮箱，我们寄一串数字给你。不用记密码，' +
+          '会员身份和占卜记录都跟着这个邮箱走。</p>' +
       '</section>' +
 
       '<section class="div-card">' +
-        '<div class="paysheet-tabs div-tabs" role="tablist">' +
-          '<button class="div-tab' + (mode === 'signin' ? ' is-on' : '') + '" data-mode="signin" type="button">登录</button>' +
-          '<button class="div-tab' + (mode === 'signup' ? ' is-on' : '') + '" data-mode="signup" type="button">注册</button>' +
-        '</div>' +
+        '<label class="div-label" for="email">邮箱</label>' +
+        '<input class="div-input" id="email" type="email" inputmode="email" ' +
+          'autocomplete="email" maxlength="120" placeholder="you@example.com" ' +
+          'value="' + D.esc(email) + '">' +
 
-        '<label class="div-label" for="phone">手机号</label>' +
-        '<input class="div-input" id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="11 位手机号">' +
-
-        '<label class="div-label" for="pw" style="margin-top:18px">密码</label>' +
-        '<input class="div-input" id="pw" type="password" maxlength="64" placeholder="至少 6 位">' +
-
-        (mode === 'signup'
-          ? '<label class="div-label" for="name" style="margin-top:18px">怎么称呼你（可留空）</label>' +
-            '<input class="div-input" id="name" type="text" maxlength="12" placeholder="比如「小林」">'
-          : '') +
+        '<label class="div-label" for="nick" style="margin-top:18px">怎么称呼你（可留空）</label>' +
+        '<input class="div-input" id="nick" type="text" maxlength="12" ' +
+          'placeholder="比如「小林」" value="' + D.esc(name) + '">' +
 
         '<p class="div-error" id="err">' + D.esc(errorText) + '</p>' +
 
         '<button class="div-btn is-wide" id="go" type="button" style="margin-top:20px">' +
-          (busy ? '等一下…' : (mode === 'signin' ? '登录' : '注册并登录')) + '</button>' +
+          (busy ? '正在寄出…' : '发验证码') + '</button>' +
 
-        '<p class="div-hint">' +
-          (mode === 'signin'
-            ? '还没有账号？点上面的「注册」。'
-            : '注册后可以马上去 <a href="member.html">会员页</a> 办卡；没办卡也能摇卦，只是看不到完整解读。') +
-        '</p>' +
+        '<p class="div-hint">第一次来不用注册，输完邮箱自动建档。</p>' +
       '</section>' +
 
-      '<p class="div-footnote">手机号只用来认人，不会发给第三方，也不会用来发短信。</p>';
+      '<p class="div-footnote">邮箱只用来认人和找回账号，不会发给第三方，也不会拿去发广告。</p>';
+  }
 
-    bind();
+  function viewCode() {
+    var isDev = B.isDevEmail && B.isDevEmail(email);
+
+    return '<section class="div-hero">' +
+        '<p class="div-kicker">慢岛 · 岛民</p>' +
+        '<h1>查收邮件</h1>' +
+        '<p class="div-lede">验证码已经寄到 <b>' + D.esc(email) + '</b>，' +
+          '6 位数字，几分钟内有效。</p>' +
+      '</section>' +
+
+      '<section class="div-card">' +
+        (isDev
+          ? '<p class="div-hint" style="margin-top:0">开发模式：这个号不发邮件，验证码固定是 <b>888888</b>。</p>'
+          : '') +
+
+        '<label class="div-label" for="code">验证码</label>' +
+        '<input class="div-input" id="code" type="text" inputmode="numeric" ' +
+          'autocomplete="one-time-code" maxlength="6" placeholder="6 位数字" ' +
+          'style="letter-spacing:6px;text-align:center;font-size:20px">' +
+
+        (infoText ? '<p class="div-hint">' + D.esc(infoText) + '</p>' : '') +
+        '<p class="div-error" id="err">' + D.esc(errorText) + '</p>' +
+
+        '<button class="div-btn is-wide" id="go" type="button" style="margin-top:20px">' +
+          (busy ? '正在验证…' : '验证并进入') + '</button>' +
+
+        '<div class="div-actions" style="margin-top:14px">' +
+          '<button class="div-btn is-ghost" id="resend" type="button">重新发送验证码</button>' +
+          '<button class="div-btn is-ghost" id="back" type="button">换个邮箱</button>' +
+        '</div>' +
+
+        '<p class="div-hint">没收到？先翻一下垃圾邮件箱，尤其是 QQ、163 邮箱。</p>' +
+      '</section>' +
+
+      '<p class="div-footnote">验证码只能用在慢岛登录，别转发给别人。</p>';
   }
 
   function renderSignedIn() {
@@ -145,13 +210,15 @@
           '<a class="div-btn is-ghost" href="divination.html">去占卜</a>' +
           '<button class="div-btn is-ghost" id="out" type="button">退出登录</button>' +
         '</div>' +
-        '<p class="div-hint">名字、卡号、到期时间都在「我的」那一页；换密码、退出登录也在那儿。</p>' +
+        '<p class="div-hint">名字、卡号、到期时间都在「我的」那一页；改名、退出登录也在那儿。</p>' +
       '</section>';
 
     document.getElementById('out').addEventListener('click', function () {
       B.signOut().then(function () {
         if (Shop && Shop.signOut) Shop.signOut();
         if (D && D.reset) D.reset();
+        step = 'email';
+        errorText = '';
         render();
       });
     });
@@ -163,7 +230,7 @@
         who.textContent = '账号是登着的，但档案没读回来，刷新一次试试。';
         return;
       }
-      var bits = [a.name || '岛民', a.phone];
+      var bits = [a.name || '岛民', a.email || a.phone || ''];
       if (a.role === 'admin') bits.push('店家');
       if (a.status === 'active') {
         bits.push('会员有效 · 至 ' + (D.fmtDate(a.expires_at) || '—'));
@@ -174,76 +241,137 @@
       } else {
         bits.push('还没开卡');
       }
-      who.textContent = bits.join(' · ');
+      who.textContent = bits.filter(Boolean).join(' · ');
     }).catch(function () {
       var who = document.getElementById('who');
       if (who) who.textContent = '账号已登录，但资料没读回来。';
     });
   }
 
-  var D = window.MandaoDivine;
-
   function bind() {
-    Array.prototype.forEach.call(app.querySelectorAll('[data-mode]'), function (b) {
-      b.addEventListener('click', function () {
-        if (busy) return;
-        mode = b.getAttribute('data-mode');
+    var goBtn = document.getElementById('go');
+    if (goBtn) goBtn.addEventListener('click', submit);
+
+    var mailEl = document.getElementById('email');
+    if (mailEl) {
+      mailEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    }
+
+    var codeEl = document.getElementById('code');
+    if (codeEl) {
+      codeEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+      codeEl.addEventListener('input', function () {
+        var v = codeEl.value.replace(/\D/g, '').slice(0, 6);
+        if (codeEl.value !== v) codeEl.value = v;
+        if (v.length === 6 && !busy) submit();
+      });
+    }
+
+    var resend = document.getElementById('resend');
+    if (resend) {
+      resend.addEventListener('click', function () {
+        if (cooldown > 0 || busy) return;
+        infoText = '';
         errorText = '';
+        send();
+      });
+    }
+
+    var back = document.getElementById('back');
+    if (back) {
+      back.addEventListener('click', function () {
+        if (busy) return;
+        stopTimer();
+        cooldown = 0;
+        step = 'email';
+        errorText = '';
+        infoText = '';
         render();
       });
-    });
-
-    var btn = document.getElementById('go');
-    if (btn) btn.addEventListener('click', submit);
-    var pw = document.getElementById('pw');
-    if (pw) pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    }
   }
 
   function submit() {
     if (busy) return;
-    var phone = (document.getElementById('phone') || {}).value || '';
-    var pw = (document.getElementById('pw') || {}).value || '';
-    var nameEl = document.getElementById('name');
-    var name = nameEl ? nameEl.value : '';
 
-    phone = phone.replace(/\D/g, '');
-    if (!/^1[3-9]\d{9}$/.test(phone)) { fail('手机号要 11 位，1 开头'); return; }
-    if (pw.length < 6) { fail('密码至少 6 位'); return; }
+    if (step === 'email') {
+      var mail = (document.getElementById('email') || {}).value || '';
+      var nick = (document.getElementById('nick') || {}).value || '';
+      mail = mail.trim().toLowerCase();
+
+      if (!B.isEmail(mail)) { fail('邮箱格式不太对，检查一下 @ 前后'); return; }
+
+      email = mail;
+      name = nick.trim().slice(0, 12);
+      send();
+      return;
+    }
+
+    var code = ((document.getElementById('code') || {}).value || '').replace(/\D/g, '');
+    if (code.length !== 6) { fail('验证码是 6 位数字'); return; }
 
     busy = true;
     errorText = '';
     render();
 
-    var task = mode === 'signin' ? B.signIn(phone, pw) : B.signUp(phone, pw, name);
-
-    task.then(function () {
-      // 顺手写一份本地会话，让点单、会员这些老页面也能认出人
-      if (Shop && Shop.signIn) Shop.signIn(phone, name);
+    B.verifyCode(email, code, name).then(function () {
       busy = false;
-      go();
+      stopTimer();
+      // 老账号还有手机号的话，顺手给点单、会员这些老页面也写一份本地会话
+      var p = B.cachedAccount ? B.cachedAccount() : null;
+      if (Shop && Shop.signIn) {
+        B.profile().then(function (prof) {
+          if (prof && prof.phone) Shop.signIn(prof.phone, prof.name || name);
+          go();
+        }).catch(function () { go(); });
+      } else {
+        go();
+      }
     }).catch(function (e) {
       busy = false;
       var msg = (e && e.message) || '出了点问题';
-      if (/Invalid login credentials/i.test(msg)) msg = '手机号或密码不对';
-      else if (/already registered|already been registered/i.test(msg)) msg = '这个手机号已经注册过了，直接登录吧';
-      else if (/duplicate key|profiles_phone_key/i.test(msg)) msg = '这个手机号已经有档案了，试试直接登录';
-      else if (/Password should be/i.test(msg)) msg = '密码太短，至少 6 位';
-      else if (/Failed to fetch|NetworkError/i.test(msg)) msg = '网络没通，等一下再试';
+      if (/Invalid login credentials/i.test(msg)) msg = '验证码不对，或者已经过期了';
+      if (/Token has expired|expired/i.test(msg)) msg = '验证码过期了，重新发一次';
+      if (/Invalid token|otp/i.test(msg)) msg = '验证码不对，重新输一次';
+      if (/Email not confirmed/i.test(msg)) msg = '这个邮箱还没确认，重新发一次验证码';
+      if (/rate limit|too many/i.test(msg)) msg = '发得太频繁了，等一分钟再试';
+      if (/Failed to fetch|NetworkError/i.test(msg)) msg = '网络没通，等一下再试';
+      fail(msg);
+    });
+  }
+
+  function send() {
+    busy = true;
+    errorText = '';
+    render();
+
+    B.sendCode(email).then(function (r) {
+      busy = false;
+      step = 'code';
+      infoText = r && r.dev ? '' : '邮件已发出，通常在几秒内到。';
+      startCooldown(60);
+      render();
+    }).catch(function (e) {
+      busy = false;
+      var msg = (e && e.message) || '验证码没发出去';
+      if (/rate limit|too many/i.test(msg)) msg = '发得太频繁了，等一分钟再试';
+      if (/Failed to fetch|NetworkError/i.test(msg)) msg = '网络没通，等一下再试';
+      if (/email.*(invalid|format)/i.test(msg)) msg = '这个邮箱地址不太对';
       fail(msg);
     });
   }
 
   function fail(msg) {
     errorText = msg;
-    render();
     var el = document.getElementById('err');
-    if (el) el.textContent = msg;
+    if (el) { el.textContent = msg; return; }
+    render();
   }
 
   document.getElementById('year').textContent = new Date().getFullYear();
   render();
 })();
 </script>
-<script src="assets/whoami.js?v=3"></script>
+<script src="assets/whoami.js?v=4"></script>
 </body>
 </html>
