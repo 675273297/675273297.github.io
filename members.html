@@ -6,7 +6,8 @@
 <title>会员管理 · 慢岛生活</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#faf7f2">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
 <link rel="stylesheet" href="styles/global.css">
 <link rel="stylesheet" href="styles/shop.css?v=4">
 </head>
@@ -57,8 +58,8 @@
 
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=5"></script>
-<script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=5"></script>
+<script src="assets/supabase-config.js?v=2"></script>
+<script src="assets/backend.js?v=8"></script>
 <script>
 (function () {
   'use strict';
@@ -175,7 +176,8 @@
   function toRow(r) {
     return deco({
       id: r.profile_id,
-      phone: r.phone,
+      email: r.email || '',
+      phone: r.phone || '',
       name: r.name,
       role: r.role,
       cardNo: r.card_no,
@@ -190,17 +192,22 @@
     });
   }
 
-  /** 本地还留着、云端还没有的人（按手机号认） */
+  /**
+   * 本地还留着、云端还没有的人。
+   * 现在按邮箱认人：旧名单只有手机号的搬不上来了（认领条件不成立），
+   * 只有带邮箱的记录才会出现在这里。
+   */
   function collectLocal() {
     if (!Shop.listMembers) return [];
     var seen = {};
-    view.all.forEach(function (m) { if (m.phone) seen[m.phone] = 1; });
+    view.all.forEach(function (m) { seen[m.email || ('tel:' + m.phone)] = 1; });
 
     var out = [];
     try {
       Shop.listMembers().forEach(function (m) {
-        if (!m.phone || seen[m.phone]) return;
-        if (!/^1[3-9]\d{9}$/.test(m.phone)) return;
+        var mail = String((m && m.email) || '').trim().toLowerCase();
+        if (!mail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return;
+        if (seen[mail]) return;
         out.push(m);
       });
     } catch (e) {}
@@ -275,7 +282,7 @@
         return false;
       }
       if (!q) return true;
-      return (m.name + ' ' + m.phone + ' ' + m.cardNo + ' ' + m.note)
+      return (m.name + ' ' + (m.email || '') + ' ' + m.phone + ' ' + m.cardNo + ' ' + m.note)
         .toLowerCase().indexOf(q) >= 0;
     });
   }
@@ -385,7 +392,9 @@
         '</div>' +
         '<span class="mem-card-no">' + esc(m.cardNo || '—') + '</span>' +
       '</div>' +
-      '<div class="mem-phone">' + esc(m.phone) + '</div>' +
+      '<div class="mem-phone">' + esc(m.email || '') +
+        (m.email && m.phone ? '<span class="mem-sep"> · </span>' : '') +
+        (m.email ? esc(m.phone) : esc(m.phone || '没留联系方式')) + '</div>' +
       meta +
       (m.note ? '<div class="mem-note">' + esc(m.note) + '</div>' : '') +
       '<div class="mem-actions">' + actions + '</div>' +
@@ -401,9 +410,14 @@
     return '<section class="sd-card mem-form">' +
       '<h2 class="sd-card-title">' + (isEdit ? '改资料' : '给谁留个位置') + '</h2>' +
       '<div class="sd-field">' +
-        '<label class="sd-label" for="fPhone">手机号</label>' +
+        '<label class="sd-label" for="fEmail">登录邮箱</label>' +
+        '<input class="sd-input" id="fEmail" type="email" maxlength="60" ' +
+          'value="' + esc(f.email || '') + '" placeholder="对方登录用的邮箱，比如 xiaolin@qq.com">' +
+      '</div>' +
+      '<div class="sd-field">' +
+        '<label class="sd-label" for="fPhone">手机号（选填）</label>' +
         '<input class="sd-input" id="fPhone" type="tel" inputmode="numeric" maxlength="11" ' +
-          'value="' + esc(f.phone) + '" placeholder="11 位手机号">' +
+          'value="' + esc(f.phone) + '" placeholder="11 位手机号，不填也行">' +
       '</div>' +
       '<div class="sd-field">' +
         '<label class="sd-label" for="fName">怎么称呼</label>' +
@@ -423,7 +437,7 @@
           '<p class="sd-hint">填 0 就先只留位置，等对方注册。默认 ' + cfgDays() + ' 天（一年）。</p>' +
         '</div>') +
       '<p class="sd-hint" style="line-height:1.8">' +
-        '这里建档只是先留个位置。对方用这个手机号注册之后，<br>' +
+        '这里建档只是先留个位置。对方用这个邮箱登录之后，<br>' +
         '会自动认领这张卡，卡号和到期日都不变。</p>' +
       '<div class="mem-form-actions">' +
         '<button class="submit-btn" type="button" id="fSave" style="flex:1">保存</button>' +
@@ -585,7 +599,7 @@
     var addBtn = document.getElementById('addBtn');
     if (addBtn) {
       addBtn.addEventListener('click', function () {
-        view.form = { id: '', phone: '', name: '', note: '', days: cfgDays() };
+        view.form = { id: '', email: '', phone: '', name: '', note: '', days: cfgDays() };
         view.confirmDelete = '';
         render();
       });
@@ -704,7 +718,7 @@
     if (act === 'edit') {
       var m = findRow(id);
       if (!m) { toast('没找到这一位'); return; }
-      view.form = { id: m.id, phone: m.phone, name: m.name, note: m.note, days: 0 };
+      view.form = { id: m.id, email: m.email, phone: m.phone, name: m.name, note: m.note, days: 0 };
       view.confirmDelete = '';
       render();
       return;
@@ -763,17 +777,20 @@
       var f = view.form;
       if (!f || view.busy) return;
 
+      var emailEl = document.getElementById('fEmail');
       var phoneEl = document.getElementById('fPhone');
       var nameEl = document.getElementById('fName');
       var noteEl = document.getElementById('fNote');
       var daysEl = document.getElementById('fDays');
 
+      var email = emailEl ? String(emailEl.value).trim().toLowerCase() : '';
       var phone = phoneEl ? String(phoneEl.value).replace(/\D/g, '') : '';
       var name = nameEl ? nameEl.value : '';
       var note = noteEl ? noteEl.value : '';
       var days = daysEl ? Number(daysEl.value) || 0 : 0;
 
-      if (!/^1[3-9]\d{9}$/.test(phone)) { toast('请填 11 位手机号'); if (phoneEl) phoneEl.focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('请填对方的登录邮箱'); if (emailEl) emailEl.focus(); return; }
+      if (phone && !/^1[3-9]\d{9}$/.test(phone)) { toast('手机号要么不填，要么填对 11 位'); if (phoneEl) phoneEl.focus(); return; }
 
       var oldText = save.textContent;
       save.disabled = true;
@@ -783,11 +800,11 @@
       var step;
       if (f.id) {
         step = B.rpc('admin_update_member', {
-          p_profile: f.id, p_phone: phone, p_name: name, p_note: note
+          p_profile: f.id, p_email: email, p_phone: phone, p_name: name, p_note: note
         }).then(function () { return '已保存'; });
       } else {
         step = B.rpc('admin_create_member', {
-          p_phone: phone, p_name: name, p_note: note
+          p_email: email, p_phone: phone, p_name: name, p_note: note
         }).then(function (res) {
           if (!(days > 0)) return '已留位置';
           return B.rpc('admin_activate_member', {
@@ -817,8 +834,8 @@
       render();
     });
 
-    var phoneInput = document.getElementById('fPhone');
-    if (phoneInput) phoneInput.focus();
+    var emailInput = document.getElementById('fEmail');
+    if (emailInput) emailInput.focus();
   }
 
   /* ---------- 搬旧名单 ---------- */
@@ -844,7 +861,8 @@
 
       var m = list[i];
       var go = B.rpc('admin_create_member', {
-        p_phone: m.phone,
+        p_email: m.email,
+        p_phone: m.phone || '',
         p_name: m.name || '',
         p_note: m.note || ''
       });
@@ -905,6 +923,6 @@
   boot();
 })();
 </script>
-<script src="assets/whoami.js?v=3"></script>
+<script src="assets/whoami.js?v=4"></script>
 </body>
 </html>
