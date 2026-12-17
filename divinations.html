@@ -6,7 +6,8 @@
 <title>占卜记录 · 慢岛生活</title>
 <meta name="description" content="店家后台：看看会员都占了些什么。">
 <meta name="theme-color" content="#faf7f2">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23faf7f2'/%3E%3Ccircle cx='24' cy='21' r='9.5' fill='none' stroke='%23c67b4e' stroke-width='2'/%3E%3Cpath d='M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6' fill='none' stroke='%236b7f5e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
 <link rel="stylesheet" href="styles/global.css">
 <link rel="stylesheet" href="styles/divination.css">
 </head>
@@ -56,9 +57,9 @@
 
 <script src="assets/shop-config.js?v=4"></script>
 <script src="assets/shop-core.js?v=5"></script>
-<script src="assets/supabase-config.js?v=1"></script>
-<script src="assets/backend.js?v=5"></script>
-<script src="assets/divination.js?v=4"></script>
+<script src="assets/supabase-config.js?v=2"></script>
+<script src="assets/backend.js?v=8"></script>
+<script src="assets/divination.js?v=5"></script>
 <script>
 (function () {
   'use strict';
@@ -108,7 +109,7 @@
       app.innerHTML =
         '<section class="div-hero is-tight"><p class="div-kicker">店家</p>' +
           '<h1>这里只给店家看</h1>' +
-          '<p class="div-lede">当前账号 ' + esc(profile.phone) + ' 是普通会员。</p></section>' +
+          '<p class="div-lede">当前账号 ' + esc(profile.email || profile.phone || '') + ' 是普通会员。</p></section>' +
         '<section class="div-card"><p class="div-hint">想在后台看会员占卜记录，' +
           '得把这个账号的 <code>profiles.role</code> 改成 <code>admin</code>。' +
           '具体那条 SQL 在 manual 的「占卜」一节里。</p>' +
@@ -146,7 +147,8 @@
           '<tbody>' +
             list.map(function (r) {
               var p = r.profiles || {};
-              var who = p.phone ? (p.name ? esc(p.name) + '<br>' + esc(p.phone) : esc(p.phone)) : '—';
+              var contact = p.email || p.phone || '';
+              var who = contact ? (p.name ? esc(p.name) + '<br>' + esc(contact) : esc(contact)) : (p.name ? esc(p.name) : '—');
               return '<tr>' +
                 '<td>' + fmt(r.created_at) + '</td>' +
                 '<td>' + who + '</td>' +
@@ -213,6 +215,6 @@
   load();
 })();
 </script>
-<script src="assets/whoami.js?v=3"></script>
+<script src="assets/whoami.js?v=4"></script>
 </body>
 </html>
