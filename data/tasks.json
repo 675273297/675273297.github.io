@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17T20:35:00+08:00",
+  "updated": "2026-12-17T20:55:00+08:00",
   "goal": {
     "title": "把慢岛做成一个让人轻松自在、愿意再回来的地方",
     "detail": "慢岛不是工具，是一个能放松的地方：一只猫代替你上岛——在线你自己决定怎么走，下线它按你的性情自动行动；真实的天气、节气、店里的日常，还有「探索人类」看到的世界，都会在岛上留下回响。",
@@ -226,15 +226,15 @@
       "group": "g4",
       "module": "上线准备",
       "title": "清测试号和旧表",
-      "status": "blocked",
+      "status": "done",
       "prio": "low",
-      "desc": "上线前删掉 5 个 test 账号（连带档案与订单）和不再用的旧表 host_profiles 及旧函数。清场 SQL 已写好，等前两项验证通过后最后跑。",
+      "desc": "已跑清场 SQL：5 个 test 账号与档案清零，旧函数 host_my_profile / host_save_profile 与旧表 host_profiles 已删。",
       "time": "2026-12-17",
-      "blocker": "等 4.7、4.8 验证通过后，跑 tools/supabase-cleanup-before-launch.sql",
+      "blocker": "",
       "items": [
-        { "t": "清场 SQL：tools/supabase-cleanup-before-launch.sql（已写，待跑）", "done": false },
-        { "t": "删 test1~test5@mandao.life", "done": false },
-        { "t": "删旧函数 host_my_profile / host_save_profile 与旧表 host_profiles", "done": false }
+        { "t": "清场 SQL：tools/supabase-cleanup-before-launch.sql（已跑）", "done": true },
+        { "t": "删 test1~test5@mandao.life", "done": true },
+        { "t": "删旧函数 host_my_profile / host_save_profile 与旧表 host_profiles", "done": true }
       ]
     },
     {
