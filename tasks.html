@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务面板 · 慢岛生活</title>
+<meta name="description" content="慢岛在建项目的任务台账：总目标、大项、小任务，谁在做什么、做到哪、哪几件事等你拍板。">
+<meta name="theme-color" content="#faf7f2">
+<link rel="icon" type="image/svg+xml" href="assets/brand/island.svg">
+  <link rel="apple-touch-icon" href="assets/brand/island-touch.png">
+<link rel="stylesheet" href="styles/global.css">
+<style>
+  .tk-wrap { max-width: 980px; margin: 0 auto; padding: 26px 0 80px; }
+  .tk-title { margin: 0; font-size: 22px; letter-spacing: .01em; }
+
+  /* 总目标 */
+  .tk-goal {
+    background: linear-gradient(135deg, #fffdf9 0%, #f6f1e7 100%);
+    border: 1px solid rgba(198, 123, 78, .25); border-radius: 16px;
+    padding: 20px 22px; margin-bottom: 16px;
+  }
+  .tk-goal-kicker { font-size: 11px; letter-spacing: .18em; color: #b0673d; margin-bottom: 8px; }
+  .tk-goal h1 { margin: 0 0 10px; font-size: 21px; line-height: 1.45; color: #33312c; }
+  .tk-goal-detail { margin: 0; font-size: 13.5px; color: #5f5a50; line-height: 1.85; }
+  .tk-goal-check {
+    margin-top: 12px; font-size: 12.5px; color: #5d7b56;
+    background: rgba(107, 127, 94, .09); border-radius: 8px; padding: 8px 11px; line-height: 1.6;
+  }
+  .tk-goal-bar { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .tk-bar { flex: 1; height: 7px; border-radius: 999px; background: rgba(0,0,0,.07); overflow: hidden; }
+  .tk-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6b7f5e, #9aab8c); border-radius: 999px; }
+  .tk-goal-pct { font-size: 12px; color: #8b8377; white-space: nowrap; }
+
+  /* 四栏统计（可点） */
+  .tk-stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 18px; }
+  @media (max-width: 620px) { .tk-stat { grid-template-columns: 1fr 1fr; } }
+  .tk-stat button {
+    font-family: inherit; text-align: left; cursor: pointer;
+    background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 12px;
+    padding: 12px 14px; transition: border-color .15s, box-shadow .15s;
+  }
+  .tk-stat button:hover { border-color: rgba(198,123,78,.45); }
+  .tk-stat button.is-on {
+    border-color: rgba(198,123,78,.7); box-shadow: 0 0 0 3px rgba(198,123,78,.12); background: #fffaf5;
+  }
+  .tk-stat b { display: block; font-size: 22px; font-weight: 600; color: #3c3a35; line-height: 1.2; }
+  .tk-stat span { font-size: 12px; color: #8b8377; }
+  .tk-stat .st-doing b { color: #b0673d; }
+  .tk-stat .st-blocked b { color: #b34a3c; }
+  .tk-stat .st-done b { color: #5d7b56; }
+  .tk-stat em { font-style: normal; font-size: 11px; color: #b0a898; display: block; margin-top: 2px; }
+
+  /* 筛选条 */
+  .tk-filterbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px;
+  }
+  .tk-filterbar .label { font-size: 12.5px; color: #8b8377; }
+  .tk-filterbar .cur { font-size: 12.5px; color: #a85f36; font-weight: 600; }
+  .tk-link {
+    font-size: 12.5px; color: #b0673d; background: none; border: none; cursor: pointer;
+    text-decoration: underline; padding: 0; font-family: inherit;
+  }
+  .tk-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .tk-chip {
+    font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(0,0,0,.12); background: #fff; color: #6b665c; font-family: inherit;
+  }
+  .tk-chip:hover { border-color: rgba(198,123,78,.45); color: #b0673d; }
+  .tk-chip.is-on { background: rgba(198,123,78,.1); border-color: rgba(198,123,78,.55); color: #a85f36; }
+  .tk-search {
+    margin-left: auto; font-size: 13px; padding: 7px 12px; border-radius: 999px;
+    border: 1px solid rgba(0,0,0,.12); background: #fff; font-family: inherit; min-width: 190px;
+  }
+  @media (max-width: 620px) { .tk-search { margin-left: 0; width: 100%; } }
+
+  /* 大项 */
+  .tk-group {
+    background: #fff; border: 1px solid rgba(0,0,0,.07); border-radius: 14px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .tk-group-head {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; cursor: pointer; user-select: none;
+  }
+  .tk-group-head:hover { background: #fffdf9; }
+  .tk-gcode {
+    flex: none; font-size: 12px; font-weight: 600; color: #a85f36;
+    background: rgba(198,123,78,.12); border-radius: 8px; padding: 3px 8px; margin-top: 1px;
+  }
+  .tk-gmain { flex: 1; min-width: 0; }
+  .tk-gname { font-size: 15.5px; font-weight: 600; color: #33312c; }
+  .tk-gphase { font-size: 11px; color: #8b8377; margin-left: 7px; font-weight: 400; }
+  .tk-ggoal { font-size: 12.5px; color: #8b8377; line-height: 1.65; margin-top: 3px; }
+  .tk-gright { flex: none; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #8b8377; }
+  .tk-gbar { width: 70px; height: 5px; border-radius: 999px; background: rgba(0,0,0,.07); overflow: hidden; }
+  .tk-gbar i { display: block; height: 100%; background: #9aab8c; border-radius: 999px; }
+  .tk-caret { font-size: 11px; color: #b0a898; }
+  .tk-group-body { border-top: 1px solid rgba(0,0,0,.05); padding: 10px 12px 4px; }
+  .tk-group.is-collapsed .tk-group-body { display: none; }
+
+  /* 任务卡 */
+  .tk-card {
+    border: 1px solid rgba(0,0,0,.06); border-radius: 11px;
+    margin-bottom: 8px; background: #fff; overflow: hidden;
+  }
+  .tk-card.is-blocked { border-color: rgba(179,74,60,.3); background: #fffaf8; }
+  .tk-card.is-done { background: #fcfbf8; }
+  .tk-card-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    cursor: pointer; user-select: none;
+  }
+  .tk-card-head:hover { background: rgba(198,123,78,.04); }
+  .tk-code {
+    flex: none; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+    font-weight: 600; color: #b0673d; background: rgba(198,123,78,.1);
+    border: none; border-radius: 7px; padding: 3px 8px; cursor: copy;
+    min-width: 40px; text-align: center;
+  }
+  .tk-code:hover { background: rgba(198,123,78,.2); }
+  .tk-card-title { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: #33312c; line-height: 1.5; }
+  .tk-card.is-done .tk-card-title { color: #8b8377; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.2); }
+  .tk-pill { flex: none; font-size: 11px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .tk-pill.p-done { background: rgba(107,127,94,.12); color: #5d7b56; }
+  .tk-pill.p-doing { background: rgba(198,123,78,.14); color: #a85f36; }
+  .tk-pill.p-blocked { background: rgba(179,74,60,.12); color: #b34a3c; }
+  .tk-pill.p-todo { background: rgba(0,0,0,.05); color: #8b8377; }
+  .tk-pill.p-dropped { background: rgba(0,0,0,.05); color: #9a958b; }
+  .tk-card.is-dropped { opacity: .62; background: #fbfaf7; }
+  .tk-card.is-dropped .tk-card-title { color: #9a958b; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.2); }
+  .tk-prio { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+  .tk-prio.high { background: rgba(179,74,60,.08); color: #b34a3c; }
+  .tk-prio.mid { background: rgba(198,123,78,.1); color: #a85f36; }
+  .tk-prio.low { background: rgba(0,0,0,.04); color: #9a958b; }
+  .tk-card-prog { flex: none; font-size: 11.5px; color: #a08a72; }
+  .tk-card-body { display: none; padding: 0 12px 12px 12px; }
+  .tk-card.is-open .tk-card-body { display: block; }
+  .tk-desc { margin: 0; font-size: 13px; color: #5f5a50; line-height: 1.75; }
+  .tk-items { list-style: none; margin: 9px 0 0; padding: 0; display: grid; gap: 4px; }
+  .tk-items li { font-size: 12.5px; color: #6b665c; line-height: 1.6; display: flex; gap: 7px; }
+  .tk-items li i { font-style: normal; flex: none; width: 13px; color: #b0a898; }
+  .tk-items li.ok { color: #9a958b; }
+  .tk-items li.ok i { color: #5d7b56; }
+  .tk-blocker {
+    margin: 9px 0 0; font-size: 12.5px; color: #b34a3c; background: rgba(179,74,60,.07);
+    border-radius: 8px; padding: 8px 10px; line-height: 1.65;
+  }
+  .tk-meta { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: #a08a72; }
+  .tk-foot { margin-top: 24px; font-size: 12.5px; color: #a08a72; line-height: 1.8; }
+  .tk-empty { font-size: 12.5px; color: #b0a898; padding: 14px 6px; }
+  .tk-toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%);
+    background: rgba(51,49,44,.92); color: #fff; font-size: 13px;
+    padding: 9px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; z-index: 50;
+  }
+  .tk-toast.is-on { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="慢岛生活 首页">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" role="img" aria-label="慢岛生活">
+        <circle cx="24" cy="21" r="9.5" stroke="var(--clay)" stroke-width="1.6" opacity="0.9"/>
+        <path d="M6 32c4.5-4.2 9-6 18-6s13.5 1.8 18 6" stroke="var(--moss)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">慢岛生活</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="host.html">群主工作台</a>
+      <a href="tasks.html" class="is-on">任务面板</a>
+      <a href="member.html">我的</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap tk-wrap" id="app">
+    <p class="tk-empty">正在读任务台账…</p>
+  </div>
+</main>
+
+<div class="tk-toast" id="toast" role="status" aria-live="polite"></div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> 慢岛生活</span>
+    <nav class="footer-links" aria-label="页脚导航">
+      <a href="host.html">群主工作台</a>
+      <a href="tasks.html">任务面板</a>
+      <a href="manual.html">说明书</a>
+      <a href="index.html">首页</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/supabase-config.js?v=2"></script>
+<script src="assets/backend.js?v=8"></script>
+<script>
+(function () {
+  'use strict';
+
+  var app = document.getElementById('app');
+  var toastEl = document.getElementById('toast');
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  var STATUS_N = { done: '做完了', doing: '在做', blocked: '等你决定', todo: '排着', dropped: '已取消' };
+  var PRIO_N = { high: '要紧', mid: '一般', low: '不急' };
+
+  var data = null;
+  var filter = 'all';        // all | doing | blocked | todo | done
+  var q = '';
+  var open = {};             // code -> true 展开明细
+  var collapsedGroups = {};  // gid -> true 收起
+
+  var toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 1800);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+      ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function progress(t) {
+    if (!t.items || !t.items.length) return null;
+    var ok = t.items.filter(function (x) { return x.done; }).length;
+    return { ok: ok, all: t.items.length };
+  }
+
+  function counts() {
+    var c = { all: 0, doing: 0, blocked: 0, todo: 0, done: 0, dropped: 0 };
+    data.tasks.forEach(function (t) {
+      c[t.status] = (c[t.status] || 0) + 1;
+      if (t.status !== 'dropped') c.all++;
+    });
+    return c;
+  }
+
+  function match(t) {
+    if (filter !== 'all' && t.status !== filter) return false;
+    if (!q) return true;
+    var hay = [t.code, t.title, t.desc, t.module, t.blocker || ''].join(' ').toLowerCase();
+    if (hay.indexOf(q) >= 0) return true;
+    return (t.items || []).some(function (x) { return String(x.t).toLowerCase().indexOf(q) >= 0; });
+  }
+
+  function groupById(id) {
+    for (var i = 0; i < data.groups.length; i++) if (data.groups[i].id === id) return data.groups[i];
+    return null;
+  }
+
+  function copyCode(code) {
+    var done = function () { toast('编号 ' + code + ' 已复制，直接发给我就行'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(function () { fallbackCopy(code, done); });
+    } else fallbackCopy(code, done);
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function card(t) {
+    var pg = progress(t);
+    var isOpen = !!open[t.code];
+
+    var items = (t.items || []).map(function (x) {
+      return '<li class="' + (x.done ? 'ok' : '') + '">' +
+        '<i>' + (x.done ? '✓' : '○') + '</i><span>' + esc(x.t) + '</span></li>';
+    }).join('');
+
+    return '<article class="tk-card is-' + esc(t.status) + (isOpen ? ' is-open' : '') + '" id="task-' + esc(t.code) + '">' +
+      '<div class="tk-card-head" data-toggle="' + esc(t.code) + '">' +
+        '<button class="tk-code" data-copy="' + esc(t.code) + '" type="button" title="点一下复制编号">' + esc(t.code) + '</button>' +
+        '<div class="tk-card-title">' + esc(t.title) + '</div>' +
+        (pg ? '<span class="tk-card-prog">' + pg.ok + '/' + pg.all + '</span>' : '') +
+        '<span class="tk-prio ' + esc(t.prio) + '">' + esc(PRIO_N[t.prio] || '') + '</span>' +
+        '<span class="tk-pill p-' + esc(t.status) + '">' + esc(STATUS_N[t.status] || t.status) + '</span>' +
+      '</div>' +
+      '<div class="tk-card-body">' +
+        (t.desc ? '<p class="tk-desc">' + esc(t.desc) + '</p>' : '') +
+        (items ? '<ul class="tk-items">' + items + '</ul>' : '') +
+        (t.blocker ? '<p class="tk-blocker">卡点：' + esc(t.blocker) + '</p>' : '') +
+        '<div class="tk-meta">' +
+          '<span>模块：' + esc(t.module || '—') + '</span>' +
+          (t.time ? '<span>最近动过：' + esc(t.time) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function groupBlock(g) {
+    var all = data.tasks.filter(function (t) { return t.group === g.id && t.status !== 'dropped'; });
+    var list = data.tasks.filter(function (t) { return t.group === g.id && match(t); });
+    if (!list.length) return '';
+    var doneN = all.filter(function (t) { return t.status === 'done'; }).length;
+    var pct = all.length ? Math.round(doneN / all.length * 100) : 0;
+    var collapsed = !!collapsedGroups[g.id];
+
+    return '<section class="tk-group' + (collapsed ? ' is-collapsed' : '') + '">' +
+      '<div class="tk-group-head" data-group="' + esc(g.id) + '">' +
+        '<span class="tk-gcode">大项 ' + esc(g.code) + '</span>' +
+        '<div class="tk-gmain">' +
+          '<div class="tk-gname">' + esc(g.name) + '<span class="tk-gphase">' + esc(g.phase) + '</span></div>' +
+          '<div class="tk-ggoal">' + esc(g.goal) + '</div>' +
+        '</div>' +
+        '<div class="tk-gright">' +
+          '<div class="tk-gbar"><i style="width:' + pct + '%"></i></div>' +
+          '<span>' + doneN + '/' + all.length + '</span>' +
+          '<span class="tk-caret">' + (collapsed ? '▸' : '▾') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tk-group-body">' + list.map(card).join('') + '</div>' +
+    '</section>';
+  }
+
+  function render() {
+    if (!data) return;
+    var c = counts();
+    var rate = c.all ? Math.round(c.done / c.all * 100) : 0;
+
+    var statHtml =
+      '<div class="tk-stat">' +
+        '<button type="button" class="st-all' + (filter === 'all' ? ' is-on' : '') + '" data-filter="all">' +
+          '<b>' + c.all + '</b><span>全部任务</span><em>点一下看全部</em></button>' +
+        '<button type="button" class="st-blocked' + (filter === 'blocked' ? ' is-on' : '') + '" data-filter="blocked">' +
+          '<b>' + c.blocked + '</b><span>等你决定</span><em>点一下只看卡在你这儿的</em></button>' +
+        '<button type="button" class="st-todo' + (filter === 'todo' ? ' is-on' : '') + '" data-filter="todo">' +
+          '<b>' + c.todo + '</b><span>排着</span><em>还没动工</em></button>' +
+        '<button type="button" class="st-done' + (filter === 'done' ? ' is-on' : '') + '" data-filter="done">' +
+          '<b>' + c.done + '</b><span>做完了</span><em>已验收或已自检</em></button>' +
+      '</div>';
+
+    var curLabel = filter === 'all' ? '全部' : STATUS_N[filter];
+    var filterbar =
+      '<div class="tk-filterbar">' +
+        '<span class="label">当前筛选：</span>' +
+        '<span class="cur">' + esc(curLabel) + '</span>' +
+        (filter !== 'all' ? '<button class="tk-link" type="button" data-filter="all">看全部</button>' : '') +
+        (filter === 'all' && c.doing ? '<span class="label">· 在做 ' + c.doing + ' 项（展开在各大项里）</span>' : '') +
+        (filter === 'all' && c.dropped ? '<span class="label">· 已取消 ' + c.dropped + ' 项（划掉的那些）</span>' : '') +
+        '<input class="tk-search" id="q" type="text" placeholder="搜编号 / 标题 / 卡点…" value="' + esc(q) + '">' +
+      '</div>';
+
+    var groups = data.groups.map(groupBlock).join('');
+    var anyMatch = data.tasks.some(match);
+
+    app.innerHTML =
+      '<div class="tk-goal">' +
+        '<div class="tk-goal-kicker">总 目 标</div>' +
+        '<h1>' + esc(data.goal.title) + '</h1>' +
+        '<p class="tk-goal-detail">' + esc(data.goal.detail) + '</p>' +
+        (data.goal.checkpoint ? '<div class="tk-goal-check">' + esc(data.goal.checkpoint) + '</div>' : '') +
+        '<div class="tk-goal-bar">' +
+          '<div class="tk-bar"><i style="width:' + rate + '%"></i></div>' +
+          '<span class="tk-goal-pct">' + c.done + '/' + c.all + ' · ' + rate + '%</span>' +
+        '</div>' +
+      '</div>' +
+
+      statHtml + filterbar +
+
+      (anyMatch ? groups : '<p class="tk-empty">没有符合这个筛选的任务。点上面「全部任务」回去。</p>') +
+
+      '<p class="tk-foot">' +
+        '台账就在 <code>data/tasks.json</code> 里，纯文本，我每动一次手都会改它。' +
+        '编号结构是「大项.小任务」（比如 <code>1.5</code>），你跟我说话时直接报编号就行，' +
+        '点卡片上的编号也能一键复制。点卡片标题展开或收起明细，点大项标题折叠整组。' +
+      '</p>' +
+      '<div style="height:1px;margin-top:10px;font-size:12px;color:#a08a72">台账更新于 ' + esc(fmtTime(data.updated)) + '</div>';
+
+    bind();
+  }
+
+  function bind() {
+    Array.prototype.forEach.call(app.querySelectorAll('[data-filter]'), function (b) {
+      b.addEventListener('click', function () {
+        var f = b.getAttribute('data-filter');
+        filter = (f === filter && f !== 'all') ? 'all' : f;
+        render();
+      });
+    });
+
+    Array.prototype.forEach.call(app.querySelectorAll('[data-copy]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        copyCode(b.getAttribute('data-copy'));
+      });
+    });
+
+    Array.prototype.forEach.call(app.querySelectorAll('[data-toggle]'), function (h) {
+      h.addEventListener('click', function () {
+        var code = h.getAttribute('data-toggle');
+        open[code] = !open[code];
+        render();
+      });
+    });
+
+    Array.prototype.forEach.call(app.querySelectorAll('[data-group]'), function (h) {
+      h.addEventListener('click', function () {
+        var gid = h.getAttribute('data-group');
+        collapsedGroups[gid] = !collapsedGroups[gid];
+        render();
+      });
+    });
+
+    var box = document.getElementById('q');
+    if (box) {
+      box.addEventListener('input', function () {
+        q = String(box.value || '').trim().toLowerCase();
+        var pos = box.selectionStart;
+        render();
+        var nb = document.getElementById('q');
+        if (nb) { nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (e) {} }
+      });
+    }
+  }
+
+  function openFromHash() {
+    var m = String(location.hash || '').match(/^#(?:task-)?(\d+(?:\.\d+)?)$/);
+    if (!m) return;
+    var code = m[1];
+    var exists = data.tasks.some(function (t) { return t.code === code; });
+    if (!exists) return;
+    filter = 'all'; q = '';
+    open[code] = true;
+    collapsedGroups = {};
+    var t = data.tasks.filter(function (x) { return x.code === code; })[0];
+    if (t) collapsedGroups[t.group] = false;
+  }
+
+  function load() {
+    fetch('data/tasks.json?t=' + Date.now())
+      .then(function (r) {
+        if (!r.ok) throw new Error('读不到台账 ' + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        data = j;
+        // 默认展开「等你决定」和「在做」的明细，其余收起；有卡点的也展开
+        data.tasks.forEach(function (t) {
+          if (t.status === 'blocked' || t.status === 'doing' || t.blocker) open[t.code] = true;
+        });
+        openFromHash();
+        render();
+      })
+      .catch(function (e) {
+        app.innerHTML = '<h1 class="tk-title">任务面板</h1>' +
+          '<p class="tk-foot">台账没读出来（' + esc(e.message) + '）。' +
+          '如果你是把文件直接双击打开的，浏览器不让读本地文件——' +
+          '改用本地服务打开：<code>http://127.0.0.1:4173/tasks.html</code>。</p>';
+      });
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (!data) return;
+    openFromHash();
+    render();
+    var el = document.getElementById('task-' + String(location.hash || '').replace('#task-', '').replace('#', ''));
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  function gate() {
+    app.innerHTML = '<h1 class="tk-title">任务面板</h1>' +
+      '<p class="tk-foot">这是店里的内部台账，需要店家账号登录后查看。</p>' +
+      '<p><a class="tk-chip" href="login.html?next=tasks.html">去登录</a></p>';
+  }
+
+  var isLocal = location.protocol === 'file:' ||
+    /^(localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+
+  if (isLocal) {
+    load();
+  } else if (!window.MandaoBackend) {
+    gate();
+  } else {
+    (function (B) {
+      B.ensureSession()
+        .then(function (s) { return s ? B.myAccount() : null; })
+        .then(function (a) {
+          if (a && a.role === 'admin') load();
+          else gate();
+        })
+        .catch(gate);
+    })(window.MandaoBackend);
+  }
+})();
+</script>
+</body>
+</html>
