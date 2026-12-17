@@ -1,0 +1,70 @@
+<!--
+  慢岛 · 登录验证码邮件模板（HTML）
+  用法：整段复制，粘贴到 Supabase → Authentication → Emails → Email Templates
+        → Magic Link（以及 Confirm signup）的 Message body 里，点 Save。
+  标题（Subject）：慢岛登录验证码
+  注意：{{ .Token }} 是 Supabase 的变量，原样保留不要改。
+  图标地址 https://mandao.life/assets/brand/cat.png 需要站点发布后才可访问（本地 file:// 直接打开会裂图，属正常）。
+-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4efe6;margin:0;padding:0;">
+  <tr>
+    <td align="center" style="padding:32px 14px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background-color:#ffffff;border:1px solid #e3dcd1;border-radius:16px;">
+        <!-- 页眉：喵喵 + 品牌名 -->
+        <tr>
+          <td align="center" style="padding:32px 24px 6px 24px;">
+            <img src="https://mandao.life/assets/brand/cat.png" width="88" height="88" alt="慢岛喵喵" style="display:block;width:88px;height:88px;border-radius:50%;border:0;outline:none;">
+            <div style="margin-top:12px;font-family:'Songti SC','STSong','Noto Serif SC',Georgia,serif;font-size:20px;letter-spacing:4px;color:#2e2a26;font-weight:bold;">慢 岛</div>
+            <div style="margin-top:4px;font-family:-apple-system,'PingFang SC','Microsoft YaHei',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#9a9186;">慢慢来，岛上见</div>
+          </td>
+        </tr>
+
+        <!-- 正文 -->
+        <tr>
+          <td align="center" style="padding:20px 32px 4px 32px;">
+            <div style="font-family:-apple-system,'PingFang SC','Microsoft YaHei',Arial,sans-serif;font-size:15px;color:#6b635a;line-height:24px;">
+              你的登录验证码是
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:12px 32px 6px 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="background-color:#faf7f2;border:1px dashed #e8d5c4;border-radius:12px;padding:16px 28px;">
+                  <span style="font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#2e2a26;padding-left:10px;">{{ .Token }}</span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:10px 32px 0 32px;">
+            <div style="font-family:-apple-system,'PingFang SC','Microsoft YaHei',Arial,sans-serif;font-size:13px;color:#9a9186;line-height:22px;">
+              验证码 <b style="color:#c67b4e;">10 分钟</b>内有效，只可使用一次
+            </div>
+          </td>
+        </tr>
+
+        <!-- 分割线 -->
+        <tr>
+          <td style="padding:24px 32px 0 32px;">
+            <div style="height:1px;background-color:#e3dcd1;line-height:1px;font-size:0;">&nbsp;</div>
+          </td>
+        </tr>
+
+        <!-- 页脚 -->
+        <tr>
+          <td align="center" style="padding:16px 32px 28px 32px;">
+            <div style="font-family:-apple-system,'PingFang SC','Microsoft YaHei',Arial,sans-serif;font-size:12px;color:#9a9186;line-height:20px;">
+              如果这不是你本人操作，忽略这封邮件就好。
+            </div>
+            <div style="margin-top:8px;font-family:-apple-system,'PingFang SC','Microsoft YaHei',Arial,sans-serif;font-size:12px;color:#6b7f5e;letter-spacing:1px;">
+              🍃 慢岛生活 · mandao.life
+            </div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
