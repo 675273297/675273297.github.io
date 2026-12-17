@@ -71,7 +71,7 @@
         return B.myAccount().then(function (a) {
           if (!a) return null;
           return {
-            profile: { id: a.id, phone: a.phone, name: a.name, role: a.role },
+            profile: { id: a.id, email: a.email || '', phone: a.phone, name: a.name, role: a.role },
             account: a
           };
         });
@@ -116,6 +116,22 @@
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
+  /**
+   * 本机这份记录归谁。
+   * 以前拿手机号认人，邮箱登录之后手机号可能一直是空的，
+   * 所以改成：登录了就用账号 id，没登录才退回本地会话。
+   */
+  function ownerKey() {
+    var p = cloud.on && cloud.profile;
+    if (p && p.id) return 'u:' + p.id;
+
+    var Shop = global.MandaoShop;
+    var s = (Shop && typeof Shop.getSession === 'function') ? Shop.getSession() : null;
+    if (s && (s.phone || s.name)) return 'l:' + (s.phone || s.name);
+
+    return '';
+  }
+
   /** 本地自动起的占位名（「岛民0002」）不算名字 */
   function realName(s) {
     s = String(s || '').trim();
@@ -147,6 +163,7 @@
       source: 'cloud',
       role: a.role || 'member',
       name: a.name || realName(local.name),
+      email: a.email || '',
       phone: a.phone || local.phone,
       cardNo: a.card_no || local.cardNo,
       activatedAt: a.activated_at || '',
@@ -181,6 +198,7 @@
       id: uid(),
       at: Date.now(),
       kind: entry.kind || '',
+      owner: ownerKey(),
       phone: who.phone || '',
       member: who.active ? 1 : 0,
       question: String(entry.question || '').slice(0, 80),
@@ -209,18 +227,26 @@
     return row;
   }
 
+  function belongsTo(r, key, phone) {
+    if (r.owner) return r.owner === key;
+    // 老记录没有 owner，按手机号认；两边都没手机号就当是本机的游客记录
+    return !r.phone || (!!phone && r.phone === phone);
+  }
+
   function mine() {
+    var key = ownerKey();
+    if (!key) return [];
     var who = localMe();
     var all = list();
-    if (!who.phone) return all;
-    return all.filter(function (r) { return r.phone === who.phone || !r.phone; });
+    return all.filter(function (r) { return belongsTo(r, key, who.phone); });
   }
 
   function clearMine() {
+    var key = ownerKey();
+    if (!key) return 0;
     var who = localMe();
     var all = list();
-    if (!who.phone) { write(KEY, []); return 0; }
-    var keep = all.filter(function (r) { return r.phone && r.phone !== who.phone; });
+    var keep = all.filter(function (r) { return !belongsTo(r, key, who.phone); });
     write(KEY, keep);
     return all.length - keep.length;
   }
