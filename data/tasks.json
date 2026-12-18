@@ -717,12 +717,28 @@
       "code": "8.3",
       "group": "g8",
       "module": "身份",
-      "title": "等级阶梯 + 改名卡",
-      "status": "todo",
+      "title": "等级阶梯 + 改名卡（已取消，改名卡挪进商城）",
+      "status": "dropped",
       "prio": "low",
-      "desc": "首改免费，之后 ¥6–9.9，曾用名挂 3 天，冷却 7 天。挂着慢岛商城卖。",
-      "time": "",
+      "desc": "店主决定：等级不做；改名卡不在这里做，后续放进慢岛商城里卖（首改免费、之后 ¥6–9.9、曾用名挂 3 天、冷却 7 天等规则留到商城那边再定）。",
+      "time": "2026-12-18",
       "items": []
+    },
+    {
+      "code": "8.5",
+      "group": "g8",
+      "module": "房间聊天",
+      "title": "房间里的话：成员轻量聊天 + 禁言/屏蔽词/删消息",
+      "status": "blocked",
+      "prio": "mid",
+      "desc": "骨架和治理都齐了，把聊天打开：成员能看能说（每 4 秒自动刷新），发言过屏蔽词、被禁言的人不能发言，房主/店家能删掉不合适的话。补丁 6-12 与 rooms.html 界面已写好。",
+      "time": "2026-12-18",
+      "blocker": "等你在 Supabase SQL Editor 跑 tools/supabase-patch-6-12-room-chat.sql，跑完我核对",
+      "items": [
+        { "t": "补丁 6-12：room_messages 表 + room_send_message / room_messages / room_delete_message（已写，待跑）", "done": false },
+        { "t": "rooms.html：消息气泡、输入框（Ctrl+Enter 发送）、4 秒轮询、房主删消息", "done": true },
+        { "t": "被禁言的人看不到输入框，只看到提示", "done": true }
+      ]
     },
     {
       "code": "8.4",
