@@ -693,15 +693,15 @@
       "group": "g8",
       "module": "站内房间",
       "title": "治理三件套：屏蔽词 / 举报 / 禁言",
-      "status": "blocked",
+      "status": "done",
       "prio": "low",
-      "desc": "匿名房间开聊天之前的前置：屏蔽词（房间名 / 公告 / 标签 / 代号直接打回）、举报（举报房间或某个代号，房主 / 店家能看能处理）、禁言（房主 / 店家可按小时禁言、随时解除）。补丁 6-11 与 rooms.html 界面已写好。",
+      "desc": "匿名房间开聊天之前的前置：屏蔽词（房间名 / 公告 / 标签 / 代号直接打回）、举报（举报房间或某个代号，房主 / 店家能看能处理）、禁言（房主 / 店家可按小时禁言、随时解除）。补丁 6-11 已跑并验证生效，rooms.html 界面已上线。",
       "time": "2026-12-18",
-      "blocker": "等你在 Supabase SQL Editor 跑 tools/supabase-patch-6-11-governance.sql，跑完我核对",
+      "blocker": "",
       "items": [
         {
-          "t": "补丁 6-11：bad_words / room_mutes / room_reports 表 + 屏蔽词校验 + 举报 / 禁言函数（已写，待跑）",
-          "done": false
+          "t": "补丁 6-11：bad_words / room_mutes / room_reports 表 + 屏蔽词校验 + 举报 / 禁言函数（已跑，匿名调用均返回预期提示）",
+          "done": true
         },
         {
           "t": "rooms.html：成员禁言 / 解除、举报表单、房主看举报并标记已处理 / 忽略",
