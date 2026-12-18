@@ -956,6 +956,13 @@
           <ul class="doc-log">
             <li>
               <span class="d">2026-12-18</span>
+              <span class="t"><strong>房间里可以说话了</strong>：进入房间后下方多了一块「房间里的话」，成员发的话每 4 秒自动刷新，
+                按 Ctrl+Enter 也能发送；发言会过屏蔽词，被禁言的人看不到输入框、只能看到禁言提示；
+                房主和店家在每条消息旁能看到「删」，删掉不合适的话。要跑 <code>tools/supabase-patch-6-12-room-chat.sql</code> 才生效。
+                另：等级和改名卡按店主决定不做了，改名卡后续放进商城。</span>
+            </li>
+            <li>
+              <span class="d">2026-12-18</span>
               <span class="t"><strong>「岛上的房间」加了治理三件套</strong>：屏蔽词（房间名 / 公告 / 标签 / 代号里出现广告脏词会被打回，词表在 <code>bad_words</code> 表，可直接改表维护）、
                 举报（房间里的人可举报整个房间或某个代号，被举报人看不到是谁举报的）、禁言（房主可按小时禁言成员、随时解除，被禁言的人进房间会看到提示）。
                 房主在房间详情底部能「看举报记录」并标记已处理 / 忽略。要跑 <code>tools/supabase-patch-6-11-governance.sql</code> 才生效。</span>
