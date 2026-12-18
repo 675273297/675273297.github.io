@@ -59,6 +59,14 @@
   .rm-member { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; }
   .rm-member .me { color: var(--moss-deep); font-size: 12px; margin-left: 6px; }
   .rm-member .who { color: var(--ink-faint); font-size: 12px; }
+  .rm-member .rm-muted-tag { font-size: 11px; color: #b34a3c; border: 1px solid rgba(179,74,60,.32); border-radius: 999px; padding: 2px 8px; margin-left: 8px; }
+  .rm-report { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); font-size: 13px; line-height: 1.7; }
+  .rm-report + .rm-report { margin-top: 8px; }
+  .rm-report .rh { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .rm-report .rs { font-size: 11px; color: var(--ink-faint); }
+  .rm-report.is-open { border-color: rgba(198,123,78,.4); }
+  .rm-report-acts { display: flex; gap: 6px; margin-top: 6px; }
+  .rm-warn { background: rgba(179,74,60,.08); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #9a3f32; margin-top: 12px; line-height: 1.7; }
   .rm-block-title { font-size: 13px; color: var(--ink-faint); letter-spacing: .08em; margin: 20px 0 6px; }
   .rm-empty { text-align: center; color: var(--ink-faint); padding: 30px 10px; font-size: 14px; }
   .rm-hint { font-size: 12px; color: var(--ink-faint); margin-top: 6px; line-height: 1.6; }
@@ -150,7 +158,10 @@
     busy: false,
     createOpen: false,
     joinCode: '',
-    joinAlias: ''
+    joinAlias: '',
+    reportOpen: false,
+    reportsOpen: false,
+    reports: []
   };
 
   function rpc(name, params) {
@@ -263,13 +274,26 @@
       '</div>' : '') +
       '<div class="rm-block-title">房间里的岛民 · ' + (r.member_count || 0) + ' 位</div>' +
       '<div class="rm-members">';
+    var canGov = !!(r.is_owner || r.is_admin);
     (r.members || []).forEach(function (m) {
       h += '<div class="rm-member">' +
-        '<span>' + esc(m.alias) + (m.is_me ? '<span class="me">（我）</span>' : '') + '</span>' +
-        (m.is_owner ? '<span class="who">房主</span>' : '') +
+        '<span>' + esc(m.alias) + (m.is_me ? '<span class="me">（我）</span>' : '') +
+          (m.muted ? '<span class="rm-muted-tag">已禁言</span>' : '') + '</span>' +
+        '<span style="display:flex;align-items:center;gap:8px">' +
+          (m.is_owner ? '<span class="who">房主</span>' : '') +
+          (canGov && !m.is_owner && m.id
+            ? (m.muted
+                ? '<button class="rm-btn sm ghost" data-act="unmute" data-id="' + esc(m.id) + '">解除禁言</button>'
+                : '<button class="rm-btn sm clay" data-act="mute" data-id="' + esc(m.id) + '" data-name="' + esc(m.alias) + '">禁言</button>')
+            : '') +
+        '</span>' +
       '</div>';
     });
     h += '</div>';
+
+    if (r.my_muted) {
+      h += '<div class="rm-warn">你现在被房主禁言了，暂时不能在房间里说话；等禁言结束或找房主解除。</div>';
+    }
 
     h += '<div class="rm-block-title">我的代号</div>';
     h += '<div class="rm-join" style="margin-top:6px">' +
@@ -280,7 +304,7 @@
 
     h += '<div class="rm-block-title">房间设置</div>';
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">';
-    if (r.is_owner) {
+    if (canGov) {
       h += '<button class="rm-btn sm ghost" data-act="edit">编辑名字 / 公告 / 标签</button>';
       h += '<button class="rm-btn sm clay" data-act="close-room">关掉这个房间</button>';
     } else {
@@ -298,6 +322,48 @@
         '<input class="sd-input" id="edTags" value="' + esc((r.tags || []).join(', ')) + '"></div>' +
         '<button class="rm-btn" data-act="save-room" ' + (st.busy ? 'disabled' : '') + '>保存</button>' +
         '</div>';
+    }
+
+    h += '<div class="rm-block-title">遇到不合适的事</div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+      '<button class="rm-btn sm ghost" data-act="toggle-report">' + (st.reportOpen ? '收起举报' : '举报房间 / 某个代号') + '</button>' +
+      (canGov ? '<button class="rm-btn sm ghost" data-act="load-reports">' + (st.reportsOpen ? '收起举报记录' : '看举报记录') + '</button>' : '') +
+      '</div>';
+    if (st.reportOpen) {
+      h += '<div class="rm-form">' +
+        '<div class="sd-field"><label class="sd-label" for="rpAlias">要举报谁的代号（不填 = 举报整个房间）</label>' +
+        '<input class="sd-input" id="rpAlias" maxlength="16" placeholder="比如：打盹的海獭"></div>' +
+        '<div class="sd-field"><label class="sd-label" for="rpReason">原因</label>' +
+        '<select class="sd-input" id="rpReason">' +
+          '<option>广告 / 拉人</option><option>辱骂 / 骚扰</option><option>色情 / 低俗</option>' +
+          '<option>骗钱 / 推销</option><option>其他</option>' +
+        '</select></div>' +
+        '<div class="sd-field"><label class="sd-label" for="rpDetail">想说的话（可不填）</label>' +
+        '<textarea class="sd-input" id="rpDetail" rows="2" maxlength="200" placeholder="发生了什么"></textarea></div>' +
+        '<button class="rm-btn sm" data-act="submit-report" ' + (st.busy ? 'disabled' : '') + '>提交举报</button>' +
+        '<div class="rm-hint">只有房主和店家能看到举报内容，被举报的人不会知道是谁举报的。</div>' +
+        '</div>';
+    }
+    if (canGov && st.reportsOpen) {
+      var rs = st.reports || [];
+      if (!rs.length) {
+        h += '<div class="rm-hint" style="margin-top:10px">还没有人举报过，挺好的。</div>';
+      } else {
+        rs.forEach(function (x) {
+          h += '<div class="rm-report' + (x.status === 'open' ? ' is-open' : '') + '" style="margin-top:10px">' +
+            '<div class="rh"><strong>' + esc(x.target_alias || '整个房间') + '</strong>' +
+              '<span class="rs">' + (x.status === 'open' ? '待处理' : (x.status === 'handled' ? '已处理' : '已忽略')) +
+              ' · 举报人：' + esc(x.reporter_alias) + '</span></div>' +
+            '<div>' + esc(x.reason) + (x.detail ? '：' + esc(x.detail) : '') + '</div>' +
+            (x.status === 'open'
+              ? '<div class="rm-report-acts">' +
+                  '<button class="rm-btn sm ghost" data-act="handle-report" data-id="' + esc(x.id) + '" data-st="handled">标记已处理</button>' +
+                  '<button class="rm-btn sm clay" data-act="handle-report" data-id="' + esc(x.id) + '" data-st="dismissed">忽略</button>' +
+                '</div>'
+              : '') +
+          '</div>';
+        });
+      }
     }
 
     h += '</section>';
@@ -338,6 +404,9 @@
     rpc('room_get', { p_room: id }).then(function (r) {
       st.room = r;
       st.editOpen = false;
+      st.reportOpen = false;
+      st.reportsOpen = false;
+      st.reports = [];
       render();
       window.scrollTo(0, 0);
     }).catch(function (e) { toast(errMsg(e)); });
@@ -440,6 +509,62 @@
     }).then(render).catch(function (e) { toast(errMsg(e)); });
   }
 
+  function actMute(memberId, alias) {
+    if (!st.room || !memberId) return;
+    var hours = window.prompt('把「' + (alias || '这位岛民') + '」禁言几小时？（1–720，填 24 就是一天）', '24');
+    if (hours === null) return;
+    hours = parseInt(hours, 10);
+    if (!hours || hours < 1 || hours > 720) { toast('小时数要填 1 到 720 之间'); return; }
+    rpc('room_mute', { p_room: st.room.id, p_member: memberId, p_hours: hours, p_reason: '' }).then(function (r) {
+      st.room = r;
+      loadMine(true).then(render);
+      toast('已禁言 ' + hours + ' 小时');
+    }).catch(function (e) { toast(errMsg(e)); });
+  }
+
+  function actUnmute(memberId) {
+    if (!st.room || !memberId) return;
+    rpc('room_unmute', { p_room: st.room.id, p_member: memberId }).then(function (r) {
+      st.room = r;
+      loadMine(true).then(render);
+      toast('已解除禁言');
+    }).catch(function (e) { toast(errMsg(e)); });
+  }
+
+  function actReport() {
+    if (!st.room) return;
+    var alias = ((document.getElementById('rpAlias') || {}).value || '').trim();
+    var reason = ((document.getElementById('rpReason') || {}).value || '其他').trim();
+    var detail = ((document.getElementById('rpDetail') || {}).value || '').trim();
+    st.busy = true; render();
+    rpc('room_report', { p_room: st.room.id, p_alias: alias, p_reason: reason, p_detail: detail }).then(function () {
+      st.busy = false; st.reportOpen = false;
+      render();
+      toast('收到了，房主会看到的');
+    }).catch(function (e) { st.busy = false; render(); toast(errMsg(e)); });
+  }
+
+  function actLoadReports() {
+    if (!st.room) return;
+    if (st.reportsOpen) { st.reportsOpen = false; render(); return; }
+    rpc('room_reports', { p_room: st.room.id }).then(function (list) {
+      st.reports = Array.isArray(list) ? list : [];
+      st.reportsOpen = true;
+      render();
+    }).catch(function (e) { toast(errMsg(e)); });
+  }
+
+  function actHandleReport(id, status) {
+    if (!id) return;
+    rpc('room_report_handle', { p_report: id, p_status: status }).then(function () {
+      toast(status === 'handled' ? '已标记为已处理' : '已忽略');
+      return rpc('room_reports', { p_room: st.room.id });
+    }).then(function (list) {
+      st.reports = Array.isArray(list) ? list : [];
+      render();
+    }).catch(function (e) { toast(errMsg(e)); });
+  }
+
   /* ---------- 事件 ---------- */
   app.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
@@ -457,6 +582,12 @@
     else if (act === 'save-room') actSaveRoom();
     else if (act === 'close-room') actCloseRoom();
     else if (act === 'leave') actLeave();
+    else if (act === 'mute') actMute(el.getAttribute('data-id'), el.getAttribute('data-name'));
+    else if (act === 'unmute') actUnmute(el.getAttribute('data-id'));
+    else if (act === 'toggle-report') { st.reportOpen = !st.reportOpen; render(); }
+    else if (act === 'submit-report') actReport();
+    else if (act === 'load-reports') actLoadReports();
+    else if (act === 'handle-report') actHandleReport(el.getAttribute('data-id'), el.getAttribute('data-st'));
   });
 
   app.addEventListener('input', function (ev) {
