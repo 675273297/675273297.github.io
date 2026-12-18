@@ -955,6 +955,12 @@
 
           <ul class="doc-log">
             <li>
+              <span class="d">2026-12-18</span>
+              <span class="t"><strong>「岛上的房间」加了治理三件套</strong>：屏蔽词（房间名 / 公告 / 标签 / 代号里出现广告脏词会被打回，词表在 <code>bad_words</code> 表，可直接改表维护）、
+                举报（房间里的人可举报整个房间或某个代号，被举报人看不到是谁举报的）、禁言（房主可按小时禁言成员、随时解除，被禁言的人进房间会看到提示）。
+                房主在房间详情底部能「看举报记录」并标记已处理 / 忽略。要跑 <code>tools/supabase-patch-6-11-governance.sql</code> 才生效。</span>
+            </li>
+            <li>
               <span class="d">2026-12-17</span>
               <span class="t"><strong>新增「岛上的房间」</strong>（<code>rooms.html</code>，登录后从「我的 → 群主工具」进入）。
                 任何登录的岛民都能开房间（最多 5 个），填名字、公告、最多 5 个标签；系统给一个 8 位邀请码，可复制、可换码、可关房间。
