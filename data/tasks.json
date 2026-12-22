@@ -737,13 +737,13 @@
       "group": "g8",
       "module": "房间聊天",
       "title": "房间里的话：成员轻量聊天 + 禁言/屏蔽词/删消息",
-      "status": "blocked",
+      "status": "done",
       "prio": "mid",
-      "desc": "骨架和治理都齐了，把聊天打开：成员能看能说（每 4 秒自动刷新），发言过屏蔽词、被禁言的人不能发言，房主/店家能删掉不合适的话。补丁 6-12 与 rooms.html 界面已写好。",
+      "desc": "骨架和治理都齐了，聊天已打开：成员能看能说（每 4 秒自动刷新），发言过屏蔽词、被禁言的人不能发言，房主/店家能删掉不合适的话。补丁 6-12 已跑并验证生效，rooms.html 界面已上线。",
       "time": "2026-12-18",
-      "blocker": "等你在 Supabase SQL Editor 跑 tools/supabase-patch-6-12-room-chat.sql，跑完我核对",
+      "blocker": "",
       "items": [
-        { "t": "补丁 6-12：room_messages 表 + room_send_message / room_messages / room_delete_message（已写，待跑）", "done": false },
+        { "t": "补丁 6-12：room_messages 表 + room_send_message / room_messages / room_delete_message（已跑，匿名调用均返回预期提示）", "done": true },
         { "t": "rooms.html：消息气泡、输入框（Ctrl+Enter 发送）、4 秒轮询、房主删消息", "done": true },
         { "t": "被禁言的人看不到输入框，只看到提示", "done": true }
       ]
